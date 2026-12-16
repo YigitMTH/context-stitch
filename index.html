@@ -1,0 +1,3050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0d1117" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2358d5b8'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23091016'%3ECS%3C/text%3E%3C/svg%3E" />
+<title>ContextStitch v1.3.0 — Multi-Project LLM Context Packer</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #151b23;
+    --bg-card: #1b222c;
+    --bg-hover: #222b38;
+    --border: #2c3645;
+    --border-bright: #3c4a5e;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --text-muted: #656f7b;
+    --accent: #58d5b8;
+    --accent-dim: rgba(88, 213, 184, 0.14);
+    --full: #4ade80;
+    --full-bg: rgba(74, 222, 128, 0.14);
+    --skel: #fbbf24;
+    --skel-bg: rgba(251, 191, 36, 0.14);
+    --skip: #94a3b8;
+    --skip-bg: rgba(148, 163, 184, 0.12);
+    --danger: #f87171;
+    --danger-bg: rgba(248, 113, 113, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 13px;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex; flex-direction: column; height: 100vh;
+  }
+
+  /* Topbar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 10px 16px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-logo {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #58d5b8, #3b82f6);
+    display: grid; place-items: center;
+    font-weight: 800; color: #091016; font-size: 14px;
+    letter-spacing: -0.5px;
+  }
+  .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
+  .brand-ver {
+    font-size: 10.5px; font-weight: 600; color: var(--accent);
+    background: var(--accent-dim); padding: 1px 6px; border-radius: 99px;
+    margin-left: 5px; vertical-align: middle;
+  }
+  .brand-sub { color: var(--text-dim); font-size: 11px; }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+
+  button, select, input, textarea {
+    font-family: inherit; font-size: 12.5px; color: var(--text);
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-card); cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, transform 0.06s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--bg-hover); border-color: var(--border-bright); }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: var(--accent); color: #081312;
+    border-color: var(--accent); font-weight: 600;
+  }
+  .btn-primary:hover { background: #6fe3c8; border-color: #6fe3c8; }
+  .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn-sm { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+  .btn-active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+
+  select.input, input.input, textarea.input {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 7px; padding: 5px 9px; outline: none;
+  }
+  select.input:focus, input.input:focus, textarea.input:focus {
+    border-color: var(--accent);
+  }
+
+  /* Profile & Arch Drawer */
+  .drawer {
+    display: none;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    gap: 14px;
+    grid-template-columns: 1.4fr 1fr;
+    flex-shrink: 0;
+  }
+  .drawer.open { display: grid; }
+  .drawer-box { display: flex; flex-direction: column; gap: 6px; }
+  .drawer-label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .drawer textarea {
+    width: 100%; min-height: 82px; resize: vertical;
+    font-family: var(--mono); font-size: 12px; line-height: 1.45;
+  }
+
+  /* Main split */
+  .main {
+    display: grid; grid-template-columns: 430px 1fr;
+    flex: 1; min-height: 0;
+  }
+
+  /* Left Pane */
+  .left-pane {
+    display: flex; flex-direction: column;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+    min-height: 0;
+  }
+  .drop-zone {
+    margin: 12px 12px 8px;
+    padding: 14px 12px;
+    border: 1.5px dashed var(--border-bright);
+    border-radius: 10px;
+    background: rgba(88, 213, 184, 0.03);
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+    flex-shrink: 0;
+  }
+  .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .drop-title { font-weight: 600; margin-bottom: 4px; }
+  .drop-sub { font-size: 11.5px; color: var(--text-dim); margin-bottom: 10px; }
+  .drop-actions { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+
+  .filter-bar {
+    padding: 6px 12px 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .filter-row {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+  }
+  .filter-row input.input { flex: 1; min-width: 110px; padding: 5px 8px; }
+  .chk-label {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11.5px; color: var(--text-dim); cursor: pointer;
+    user-select: none; white-space: nowrap;
+  }
+
+  .tree-scroll {
+    flex: 1; overflow-y: auto; padding: 8px 10px 16px;
+  }
+  .empty-state {
+    padding: 32px 16px; text-align: center; color: var(--text-dim);
+    line-height: 1.55;
+  }
+
+  /* Project Group */
+  .proj-group {
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg-elev);
+    overflow: hidden;
+  }
+  .proj-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; padding: 8px 10px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+  }
+  .proj-title-wrap {
+    display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;
+  }
+  .proj-name {
+    font-weight: 700; font-size: 12.5px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .proj-badge {
+    font-size: 10.5px; color: var(--text-dim);
+    background: var(--bg); padding: 1px 6px; border-radius: 99px;
+    border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .proj-actions {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+  .proj-files { display: flex; flex-direction: column; }
+  .proj-group.collapsed .proj-files { display: none; }
+
+  .file-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(44, 54, 69, 0.45);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .file-row:last-child { border-bottom: none; }
+  .file-row:hover { background: var(--bg-hover); }
+  .file-row.selected { background: rgba(88, 213, 184, 0.1); }
+  .file-row.mode-skip { opacity: 0.52; }
+
+  .file-path {
+    flex: 1; min-width: 0;
+    font-family: var(--mono); font-size: 11.5px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .file-meta {
+    font-family: var(--mono); font-size: 10.5px; color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .mode-pill {
+    display: inline-flex; border-radius: 6px; overflow: hidden;
+    border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .mode-btn {
+    border: none; background: transparent; color: var(--text-muted);
+    padding: 2px 6px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  }
+  .mode-btn:hover { color: var(--text); }
+  .mode-btn.on-full { background: var(--full-bg); color: var(--full); }
+  .mode-btn.on-skel { background: var(--skel-bg); color: var(--skel); }
+  .mode-btn.on-skip { background: var(--skip-bg); color: var(--skip); }
+
+  /* Right Pane */
+  .right-pane {
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+    background: var(--bg);
+  }
+  .stats-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 10px 16px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .budget-wrap {
+    display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px;
+  }
+  .budget-bar-track {
+    flex: 1; max-width: 220px; height: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 99px; overflow: hidden;
+  }
+  .budget-bar-fill {
+    height: 100%; width: 0%;
+    background: var(--accent);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  .stat-chips {
+    display: flex; gap: 10px; font-size: 12px; color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .stat-chips b { color: var(--text); }
+
+  .tabs-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    padding: 9px 12px; cursor: pointer;
+    border: none; background: transparent;
+    color: var(--text-dim); font-weight: 600; font-size: 12.5px;
+    border-bottom: 2px solid transparent;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-panel {
+    display: none; flex: 1; min-height: 0; overflow: hidden;
+  }
+  .tab-panel.active { display: flex; flex-direction: column; }
+
+  .output-area {
+    flex: 1; width: 100%; resize: none; border: none; outline: none;
+    background: var(--bg); color: #d6e2ee;
+    padding: 16px; font-family: var(--mono); font-size: 12px;
+    line-height: 1.5; overflow: auto; white-space: pre;
+  }
+
+  .breakdown-scroll {
+    flex: 1; overflow-y: auto; padding: 14px 16px;
+  }
+  .bd-row {
+    display: grid; grid-template-columns: 1fr 70px 140px 80px;
+    gap: 10px; align-items: center;
+    padding: 7px 10px; border-radius: 7px;
+    border-bottom: 1px solid rgba(44, 54, 69, 0.45);
+    font-size: 12px;
+  }
+  .bd-row:hover { background: var(--bg-elev); }
+  .bd-path {
+    font-family: var(--mono); font-size: 11.5px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .bd-bar-bg {
+    height: 7px; background: var(--bg-card); border-radius: 99px; overflow: hidden;
+  }
+  .bd-bar { height: 100%; background: var(--accent); border-radius: 99px; }
+
+  .inspector-grid {
+    display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0;
+  }
+  .inspector-col {
+    display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--border);
+  }
+  .inspector-col:last-child { border-right: none; }
+  .inspector-head {
+    padding: 8px 12px; background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    font-size: 11.5px; font-weight: 600; color: var(--text-dim);
+    display: flex; justify-content: space-between;
+  }
+  .inspector-code {
+    flex: 1; overflow: auto; margin: 0; padding: 12px;
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.48;
+    white-space: pre-wrap; word-break: break-word; color: #d6e2ee;
+  }
+
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; z-index: 999;
+    background: var(--bg-card); color: var(--text);
+    border: 1px solid var(--accent); border-radius: 8px;
+    padding: 9px 14px; font-size: 12.5px; font-weight: 500;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    opacity: 0; transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Full-screen drag overlay */
+  .drag-overlay {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(13, 17, 23, 0.86);
+    border: 3px dashed var(--accent);
+    place-items: center; pointer-events: none;
+  }
+  .drag-overlay.show { display: grid; }
+  .drag-overlay-box {
+    padding: 24px 36px; border-radius: 14px;
+    background: var(--bg-card); border: 1px solid var(--accent);
+    text-align: center;
+  }
+  .drag-overlay-box h2 { margin: 0 0 6px; color: var(--accent); font-size: 18px; }
+  .drag-overlay-box p { margin: 0; color: var(--text-dim); }
+
+
+  /* AI Request / Focus Pack Tab */
+  .req-wrap {
+    display: flex; flex-direction: column; flex: 1; min-height: 0;
+    padding: 12px 16px; gap: 10px; overflow: hidden;
+  }
+  .req-input-box {
+    display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .req-input-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .req-label {
+    font-size: 11.5px; font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .req-textarea {
+    width: 100%; height: 96px; resize: vertical; min-height: 64px; max-height: 220px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.45;
+  }
+  .req-actions-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+    padding: 8px 10px; border-radius: 8px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+  }
+  .req-summary {
+    font-family: var(--mono); font-size: 11.5px; color: var(--text-dim);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .req-summary b { color: var(--text); }
+  .req-btns {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .req-split {
+    display: grid; grid-template-columns: 320px 1fr; gap: 10px;
+    flex: 1; min-height: 0;
+  }
+  .req-matches {
+    display: flex; flex-direction: column; min-height: 0;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-elev); overflow: hidden;
+  }
+  .req-matches-head {
+    padding: 7px 10px; background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    font-size: 11.5px; font-weight: 600; color: var(--text-dim);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .req-matches-list {
+    flex: 1; overflow-y: auto; padding: 6px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .req-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 7px; border-radius: 6px;
+    background: var(--bg); border: 1px solid rgba(44, 54, 69, 0.7);
+    font-size: 11.5px;
+  }
+  .req-item.unchecked { opacity: 0.48; }
+  .req-item-path {
+    flex: 1; min-width: 0; font-family: var(--mono); font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .req-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
+    background: var(--full-bg); color: var(--full);
+  }
+  .req-tag.range { background: var(--skel-bg); color: var(--skel); }
+  .req-tag.warn { background: var(--danger-bg); color: var(--danger); }
+  .req-unmatched {
+    padding: 6px 8px; border-top: 1px solid var(--border);
+    background: rgba(248, 113, 113, 0.08);
+    font-size: 11px; color: var(--danger);
+    font-family: var(--mono); line-height: 1.4;
+    max-height: 76px; overflow-y: auto;
+  }
+  .req-preview-box {
+    display: flex; flex-direction: column; min-height: 0;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-elev); overflow: hidden;
+  }
+  .req-preview-area {
+    flex: 1; width: 100%; resize: none; border: none; outline: none;
+    background: var(--bg); color: #d6e2ee;
+    padding: 12px; font-family: var(--mono); font-size: 11.5px;
+    line-height: 1.48; overflow: auto; white-space: pre;
+  }
+  .tab-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-left: 5px; padding: 0 5px; min-width: 16px; height: 16px;
+    border-radius: 99px; font-size: 10px; font-weight: 700;
+    background: var(--accent-dim); color: var(--accent);
+  }
+
+  /* Empty State Quick Steps */
+  .empty-steps {
+    text-align: left;
+    margin: 12px auto 14px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 7px;
+    font-size: 12px; color: var(--text-dim);
+  }
+  .empty-step {
+    display: flex; align-items: flex-start; gap: 8px;
+  }
+  .step-num {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent-dim); color: var(--accent);
+    font-weight: 700; font-size: 11px; flex-shrink: 0;
+    display: grid; place-items: center; margin-top: 1px;
+  }
+
+  /* Guide Modal */
+  .guide-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 1100;
+    background: rgba(6, 9, 13, 0.78);
+    backdrop-filter: blur(4px);
+    place-items: center; padding: 18px;
+  }
+  .guide-backdrop.open { display: grid; }
+  .guide-modal {
+    width: 100%; max-width: 720px; max-height: 86vh;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-bright);
+    border-radius: 13px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .guide-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+  }
+  .guide-head-title {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 14.5px;
+  }
+  .guide-tabs {
+    display: flex; gap: 4px; padding: 0 16px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+  }
+  .guide-tab {
+    padding: 9px 12px; cursor: pointer;
+    border: none; background: transparent;
+    color: var(--text-dim); font-weight: 600; font-size: 12.5px;
+    border-bottom: 2px solid transparent;
+  }
+  .guide-tab:hover { color: var(--text); }
+  .guide-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .guide-body {
+    flex: 1; overflow-y: auto; padding: 16px;
+  }
+  .guide-panel { display: none; flex-direction: column; gap: 12px; }
+  .guide-panel.active { display: flex; }
+
+  .guide-card {
+    padding: 12px 14px; border-radius: 9px;
+    background: var(--bg); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .guide-card-title {
+    font-weight: 700; font-size: 13px; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .guide-card p {
+    margin: 0; color: var(--text-dim); line-height: 1.5; font-size: 12.5px;
+  }
+  .guide-modes {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px;
+  }
+  .guide-mode-box {
+    padding: 9px 10px; border-radius: 8px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .guide-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 5px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    width: fit-content;
+  }
+  .guide-badge.full { background: var(--full-bg); color: var(--full); }
+  .guide-badge.skel { background: var(--skel-bg); color: var(--skel); }
+  .guide-badge.skip { background: var(--skip-bg); color: var(--skip); }
+  .guide-code {
+    margin: 4px 0 0; padding: 9px 11px; border-radius: 7px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.48;
+    color: #d6e2ee; overflow-x: auto; white-space: pre;
+  }
+  .guide-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .guide-kv {
+    padding: 9px 11px; border-radius: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .guide-kv b { font-size: 12px; color: var(--accent); font-family: var(--mono); }
+  .guide-kv span { font-size: 12px; color: var(--text-dim); line-height: 1.42; }
+
+  .guide-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 10px 16px; flex-wrap: wrap;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    font-size: 11.5px; color: var(--text-dim);
+  }
+  @media (max-width: 680px) {
+    .guide-modes, .guide-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 920px) {
+    .req-split { grid-template-columns: 1fr; grid-template-rows: 180px 1fr; }
+  }
+
+  @media (max-width: 920px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
+    .left-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    .drawer.open { grid-template-columns: 1fr; }
+    .inspector-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">CS</div>
+      <div>
+        <div class="brand-title">ContextStitch <span class="brand-ver">v1.3.0</span></div>
+        <div class="brand-sub">Offline Multi-Project &amp; ZIP Context Packer</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <select id="profileSelect" class="input" title="Active Profile"></select>
+      <button id="btnNewProfile" class="btn btn-sm" title="Create new profile">+ Profile</button>
+      <button id="btnImportProfile" class="btn btn-sm" title="Import profile JSON">Import JSON</button>
+      <button id="btnExportProfile" class="btn btn-sm" title="Export profile JSON">Export JSON</button>
+      <button id="btnToggleDrawer" class="btn btn-sm" title="Architecture Notes & Ignore Rules">Notes &amp; Rules</button>
+      <button id="btnLoadDemo" class="btn btn-sm">Load Demo</button>
+      <button id="btnGuide" class="btn btn-sm btn-active" title="Quick Start & Interface Navigation (Press ?)">? Guide</button>
+      <button id="btnClearAll" class="btn btn-sm btn-danger">Clear</button>
+    </div>
+  </header>
+
+  <section id="drawer" class="drawer">
+    <div class="drawer-box">
+      <div class="drawer-label">
+        <span>Architecture Notes / Shared Contract (Prepended to Output)</span>
+        <span style="font-weight:400;text-transform:none;">Saved in browser localStorage</span>
+      </div>
+      <textarea id="archNotes" class="input" placeholder="e.g.
+- Services: web-client (Vite/TS) -> api-server (FastAPI on :8000)
+- Shared contracts: /api/v1/sessions, AuthState store
+- Cross-module events: app:theme-changed, sync:completed
+- Goal for this session: ..."></textarea>
+    </div>
+    <div class="drawer-box">
+      <div class="drawer-label">
+        <span>Auto-Skip Patterns (one per line, substring or *.ext)</span>
+        <button id="btnReapplyRules" class="btn btn-sm">Re-apply Rules</button>
+      </div>
+      <textarea id="ignorePatterns" class="input"></textarea>
+    </div>
+  </section>
+
+  <main class="main">
+    <aside class="left-pane">
+      <div id="dropZone" class="drop-zone">
+        <div class="drop-title">Drop folders, .zip archives, or files here</div>
+        <div class="drop-sub">100% local in your browser — nothing is uploaded anywhere</div>
+        <div class="drop-actions">
+          <button id="btnAddFolder" class="btn btn-sm">+ Add Folder</button>
+          <button id="btnAddZip" class="btn btn-sm">+ Add .ZIP / Files</button>
+        </div>
+        <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+        <input id="fileInput" type="file" multiple hidden />
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-row">
+          <input id="searchInput" class="input" type="text" placeholder="Filter files by path..." />
+          <label class="chk-label" title="Include workspace tree in Markdown output">
+            <input id="chkTree" type="checkbox" checked /> Tree
+          </label>
+          <label class="chk-label" title="CSS skeleton keeps only CSS variables (--var), container #ids, and @keyframes">
+            <input id="chkCompactCss" type="checkbox" checked /> Compact CSS
+          </label>
+          <label class="chk-label" title="Prepend a compact AI File-Request Protocol hint so any AI can ask for exact full files in a pasteable block">
+            <input id="chkAiHint" type="checkbox" checked /> AI Hint
+          </label>
+        </div>
+        <div class="filter-row">
+          <button class="btn btn-sm" data-bulk="all-full">All Full</button>
+          <button class="btn btn-sm" data-bulk="all-skel">All Skel</button>
+          <button class="btn btn-sm" data-bulk="skel-visual">Skel CSS/SVG</button>
+          <button class="btn btn-sm" data-bulk="skel-large">Skel &gt;15KB</button>
+        </div>
+      </div>
+
+      <div id="treeScroll" class="tree-scroll">
+        <div class="empty-state">
+          <div style="font-weight:700;color:var(--text);margin-bottom:4px;">Start in 3 Quick Steps</div>
+          <div class="empty-steps">
+            <div class="empty-step"><span class="step-num">1</span><span>Drop one or more project <b>folders</b> or <b>.zip</b> archives above.</span></div>
+            <div class="empty-step"><span class="step-num">2</span><span>Set files to <b>F</b> (Full), <b>S</b> (Skeleton), or <b>×</b> (Skip) to fit your token budget.</span></div>
+            <div class="empty-step"><span class="step-num">3</span><span>Click <b>Copy Markdown</b> or <b>Download .md</b> — paste AI replies in <b>AI Request</b> for 1-click Full follow-ups.</span></div>
+          </div>
+          <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-active" data-open-guide="1">? Quick Guide</button>
+            <button class="btn btn-sm" data-run-demo="1">Load 2-Project Demo</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="right-pane">
+      <div class="stats-bar">
+        <div class="budget-wrap">
+          <div class="stat-chips">
+            <span>Est. <b id="statTokens">0</b> tok</span>
+            <span><b id="statIncluded">0</b>/<span id="statTotal">0</span> files</span>
+            <span id="statSaved" style="color:var(--skel);"></span>
+          </div>
+          <div class="budget-bar-track" title="Token budget usage">
+            <div id="budgetFill" class="budget-bar-fill"></div>
+          </div>
+          <select id="budgetSelect" class="input" style="padding:3px 6px;font-size:11.5px;" title="Target Token Budget">
+            <option value="16000">16K</option>
+            <option value="32000" selected>32K</option>
+            <option value="64000">64K</option>
+            <option value="128000">128K</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btnCopy" class="btn btn-primary">Copy Markdown</button>
+          <button id="btnDownload" class="btn">Download .md</button>
+        </div>
+      </div>
+
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button class="tab active" data-tab="output">Markdown Output</button>
+          <button class="tab" data-tab="breakdown">Token Breakdown</button>
+          <button class="tab" data-tab="inspector">File Inspector</button>
+          <button class="tab" data-tab="request">AI Request<span id="reqTabBadge" class="tab-badge" style="display:none;">0</span></button>
+        </div>
+        <div id="outputMeta" style="font-size:11.5px;color:var(--text-dim);font-family:var(--mono);"></div>
+      </div>
+
+      <div id="tab-output" class="tab-panel active">
+        <textarea id="outputArea" class="output-area" readonly spellcheck="false"></textarea>
+      </div>
+
+      <div id="tab-breakdown" class="tab-panel">
+        <div id="breakdownScroll" class="breakdown-scroll"></div>
+      </div>
+
+      <div id="tab-inspector" class="tab-panel">
+        <div class="inspector-grid">
+          <div class="inspector-col">
+            <div class="inspector-head">
+              <span id="inspFullTitle">Full Content</span>
+              <span id="inspFullMeta"></span>
+            </div>
+            <pre id="inspFullCode" class="inspector-code">Click any file on the left to inspect Full vs Skeleton output.</pre>
+          </div>
+          <div class="inspector-col">
+            <div class="inspector-head">
+              <span id="inspSkelTitle">Skeleton Output</span>
+              <span id="inspSkelMeta"></span>
+            </div>
+            <pre id="inspSkelCode" class="inspector-code">Skeleton mode extracts imports, exports, schema object keys, factory return APIs, and cross-module hooks.</pre>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-request" class="tab-panel">
+        <div class="req-wrap">
+          <div class="req-input-box">
+            <div class="req-input-head">
+              <span class="req-label">Paste AI Reply or <code>contextstitch-request</code> Block</span>
+              <div style="display:flex;gap:6px;">
+                <button id="btnPasteReq" class="btn btn-sm" title="Paste from clipboard">Paste Clipboard</button>
+                <button id="btnClearReq" class="btn btn-sm">Clear</button>
+              </div>
+            </div>
+            <textarea id="reqInput" class="input req-textarea" placeholder="Paste the AI's full reply OR a contextstitch-request block here, e.g.:
+```contextstitch-request
+web-client/src/store.js
+api-server/app/routes.py:120-210
+```
+ContextStitch automatically finds the exact loaded files (even skipped ones) and builds a clean Full focus pack."></textarea>
+          </div>
+
+          <div class="req-actions-bar">
+            <div class="req-summary">
+              <span>Matched: <b id="reqMatchCount">0</b></span>
+              <span>Est. <b id="reqTokens">0</b> tok</span>
+            </div>
+            <div class="req-btns">
+              <button id="btnReqCopyMd" class="btn btn-primary btn-sm" disabled>Copy Focus .md</button>
+              <button id="btnReqDownloadMd" class="btn btn-sm" disabled>Download Focus .md</button>
+              <button id="btnReqDownloadRaw" class="btn btn-sm" disabled title="Download each requested file individually in original format">Download Raw Files</button>
+              <button id="btnReqPromote" class="btn btn-sm" disabled title="Switch these files to Full (F) in the main Workspace tree">Promote to Full</button>
+            </div>
+          </div>
+
+          <div class="req-split">
+            <div class="req-matches">
+              <div class="req-matches-head">
+                <span>Requested Files</span>
+                <span id="reqUnmatchedBadge" style="color:var(--danger);display:none;"></span>
+              </div>
+              <div id="reqMatchesList" class="req-matches-list">
+                <div class="empty-state" style="padding:18px 10px;">Paste an AI request above to match loaded files.</div>
+              </div>
+              <div id="reqUnmatchedBox" class="req-unmatched" style="display:none;"></div>
+            </div>
+
+            <div class="req-preview-box">
+              <div class="req-matches-head">
+                <span>Focused Full Bundle Preview</span>
+                <span id="reqPreviewMeta" style="font-family:var(--mono);font-size:10.5px;"></span>
+              </div>
+              <textarea id="reqPreviewArea" class="req-preview-area" readonly spellcheck="false" placeholder="Focused Markdown output (containing ONLY the requested files in Full) will appear here..."></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="dragOverlay" class="drag-overlay">
+  <div class="drag-overlay-box">
+    <h2>Drop to add to ContextStitch</h2>
+    <p>Supports folders, .zip archives, and loose source files</p>
+  </div>
+</div>
+
+
+<div id="guideBackdrop" class="guide-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="guide-modal">
+    <div class="guide-head">
+      <div class="guide-head-title" id="guideTitle">
+        <span class="brand-logo" style="width:22px;height:22px;font-size:11px;border-radius:6px;">CS</span>
+        <span>How to Use ContextStitch</span>
+      </div>
+      <button id="btnCloseGuide" class="btn btn-sm" title="Close (Esc)">✕</button>
+    </div>
+
+    <div class="guide-tabs">
+      <button class="guide-tab active" data-gtab="workflow">1. Quick Workflow</button>
+      <button class="guide-tab" data-gtab="ailoop">2. AI Request Loop</button>
+      <button class="guide-tab" data-gtab="controls">3. Interface Map</button>
+    </div>
+
+    <div class="guide-body">
+      <div id="gtab-workflow" class="guide-panel active">
+        <div class="guide-card">
+          <div class="guide-card-title"><span class="step-num">1</span> Load Your Projects</div>
+          <p>Drag &amp; drop one or more <b>project folders</b>, <b>.zip archives</b>, or loose files anywhere onto the window (or use <b>+ Add Folder</b> / <b>+ Add .ZIP</b>). Everything runs locally in your browser — zero uploads, zero servers. Re-dropping an updated folder/ZIP refreshes it in place.</p>
+        </div>
+
+        <div class="guide-card">
+          <div class="guide-card-title"><span class="step-num">2</span> Pick File Modes (Full / Skeleton / Skip)</div>
+          <p>Click <b>F</b>, <b>S</b>, or <b>×</b> per file, or use the project/global bulk buttons to control token usage:</p>
+          <div class="guide-modes">
+            <div class="guide-mode-box">
+              <span class="guide-badge full">F — FULL</span>
+              <p>Includes complete source code. Best for the 1–3 files you are actively editing.</p>
+            </div>
+            <div class="guide-mode-box">
+              <span class="guide-badge skel">S — SKELETON</span>
+              <p>Extracts imports, signatures, schema keys, factory APIs, and <code>L###:</code> line numbers (~85% smaller).</p>
+            </div>
+            <div class="guide-mode-box">
+              <span class="guide-badge skip">× — SKIP</span>
+              <p>Excludes the file completely. Binaries, lockfiles, and <code>node_modules</code> are auto-skipped.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-card">
+          <div class="guide-card-title"><span class="step-num">3</span> Pack &amp; Send to Your AI</div>
+          <p>Watch the live token bar at the top right (adjustable from <b>16K</b> to <b>128K</b>). Click <b>Copy Markdown</b> to paste directly, or <b>Download .md</b> to attach a clean timestamped snapshot file to any LLM chat.</p>
+        </div>
+      </div>
+
+      <div id="gtab-ailoop" class="guide-panel">
+        <div class="guide-card">
+          <div class="guide-card-title">How the Two-Way Loop Works</div>
+          <p>Instead of dumping 50,000 tokens upfront, send a compact <b>Skeleton</b> pack first with <b>AI Hint</b> checked. ContextStitch prepends a tiny protocol telling the AI it can ask for exact files or line slices whenever it needs full code:</p>
+          <pre class="guide-code">```contextstitch-request
+web-client/src/store.js
+api-server/server.py:12-60
+```</pre>
+        </div>
+
+        <div class="guide-card">
+          <div class="guide-card-title">Turning AI Requests into a Focus Pack</div>
+          <p>1. Copy the AI's reply (either just the block or the whole message).<br />
+             2. Open the <b>AI Request</b> tab and click <b>Paste Clipboard</b>.<br />
+             3. ContextStitch matches every requested file — even files marked <code>Skip</code> in the main tree — and slices exact <code>:start-end</code> line ranges if requested.<br />
+             4. Click <b>Download Focus .md</b> (recommended for long code) or <b>Copy Focus .md</b> to send back ONLY what the AI asked for. You can also download raw files (<b>Download Raw Files</b>) or switch them to Full in the main workspace (<b>Promote to Full</b>).</p>
+        </div>
+      </div>
+
+      <div id="gtab-controls" class="guide-panel">
+        <div class="guide-grid">
+          <div class="guide-kv">
+            <b>Profiles &amp; Import/Export JSON</b>
+            <span>Save separate rules, file modes, and notes per workspace in <code>localStorage</code>. Export to JSON for backup or moving across browsers.</span>
+          </div>
+          <div class="guide-kv">
+            <b>Notes &amp; Rules</b>
+            <span>Write shared architecture notes (prepended to every pack) and custom auto-skip patterns (<code>*.ext</code>, <code>folder/</code>, or substrings).</span>
+          </div>
+          <div class="guide-kv">
+            <b>Tree / Compact CSS / AI Hint</b>
+            <span>Toggle the ASCII workspace map, strip CSS down to <code>--vars</code> + <code>#ids</code> + <code>@keyframes</code>, or toggle the AI File-Request Protocol note.</span>
+          </div>
+          <div class="guide-kv">
+            <b>Bulk Buttons</b>
+            <span>One-click <code>All Full</code>, <code>All Skel</code>, <code>Skel CSS/SVG</code>, or <code>Skel &gt;15KB</code> to compress heavy files without losing code logic.</span>
+          </div>
+          <div class="guide-kv">
+            <b>Token Breakdown</b>
+            <span>Ranks included files from heaviest to lightest. Click any bar to jump straight to its side-by-side comparison.</span>
+          </div>
+          <div class="guide-kv">
+            <b>File Inspector</b>
+            <span>Click any file on the left to preview its Full source side-by-side against its exact Skeleton output and token savings.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide-foot">
+      <span>100% client-side • Built by <b>YigitMTH</b> • Press <b>?</b> anytime for guide</span>
+      <div style="display:flex;gap:8px;">
+        <button id="btnGuideDemo" class="btn btn-sm">Load 2-Project Demo</button>
+        <button id="btnGuideDone" class="btn btn-primary btn-sm">Got it</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<input id="profileImportInput" type="file" accept=".json,application/json" hidden />
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'contextstitch_profiles_v1';
+  const DEFAULT_IGNORES = [
+    'node_modules/',
+    '.git/',
+    'dist/',
+    'build/',
+    '.next/',
+    '__pycache__/',
+    '.venv/',
+    'package-lock.json',
+    'yarn.lock',
+    'pnpm-lock.yaml',
+    '.DS_Store',
+    '*.png', '*.jpg', '*.jpeg', '*.gif', '*.webp', '*.ico',
+    '*.mp3', '*.wav', '*.ogg', '*.mp4', '*.webm',
+    '*.woff', '*.woff2', '*.ttf', '*.eot', '*.pdf', '*.zip', '*.exe', '*.bin'
+  ].join('\n');
+
+  const BINARY_EXTS = new Set([
+    'png','jpg','jpeg','gif','webp','bmp','ico','psd','kra',
+    'mp3','wav','ogg','flac','mp4','webm','mov','avi',
+    'woff','woff2','ttf','otf','eot','pdf','zip','7z','rar','tar','gz',
+    'exe','dll','so','dylib','wasm','bin','sqlite','db','pyc'
+  ]);
+
+  let projects = [];
+  let selectedFileId = null;
+  let activeTab = 'output';
+  let store = loadStore();
+  let lastOutputText = '';
+  let uidCounter = 1;
+
+  const $ = (id) => document.getElementById(id);
+
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.profiles && Object.keys(parsed.profiles).length > 0) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return {
+      activeProfile: 'Default',
+      profiles: {
+        Default: {
+          archNotes: '',
+          ignorePatterns: DEFAULT_IGNORES,
+          budget: 32000,
+          includeTree: true,
+          compactCss: true,
+          includeAiHint: true,
+          pathModes: {}
+        }
+      }
+    };
+  }
+
+  function saveStore() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    } catch (e) {
+      console.warn('localStorage write failed', e);
+    }
+  }
+
+  function getProfile() {
+    if (!store.profiles[store.activeProfile]) {
+      store.activeProfile = Object.keys(store.profiles)[0];
+    }
+    const p = store.profiles[store.activeProfile];
+    if (typeof p.compactCss !== 'boolean') p.compactCss = true;
+    if (typeof p.includeAiHint !== 'boolean') p.includeAiHint = true;
+    return p;
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function estimateTokens(str) {
+    if (!str) return 0;
+    return Math.ceil(str.length / 3.7);
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + 'B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + 'KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + 'MB';
+  }
+
+  function formatLocalTimestamp(forFilename = false) {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    const datePart = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const timePart = forFilename
+      ? `${p(d.getHours())}-${p(d.getMinutes())}`
+      : `${p(d.getHours())}:${p(d.getMinutes())}`;
+    return forFilename ? `${datePart}_${timePart}` : `${datePart} ${timePart}`;
+  }
+
+  function getExt(path) {
+    const base = path.split('/').pop() || '';
+    const idx = base.lastIndexOf('.');
+    return idx > 0 ? base.slice(idx + 1).toLowerCase() : '';
+  }
+
+  function isLikelyBinary(bytes, path) {
+    const ext = getExt(path);
+    if (BINARY_EXTS.has(ext)) return true;
+    const len = Math.min(bytes.length, 4096);
+    if (len === 0) return false;
+    let suspicious = 0;
+    for (let i = 0; i < len; i++) {
+      const b = bytes[i];
+      if (b === 0) return true;
+      if (b < 7 || (b > 14 && b < 32 && b !== 27)) suspicious++;
+    }
+    return (suspicious / len) > 0.12;
+  }
+
+  function matchesIgnore(path, patternText) {
+    const norm = path.replace(/\\/g, '/').toLowerCase();
+    const lines = String(patternText || '').split(/\r?\n/).map(s => s.trim().toLowerCase()).filter(Boolean);
+    for (const pat of lines) {
+      if (pat.startsWith('#')) continue;
+      if (pat.startsWith('*.')) {
+        if (norm.endsWith(pat.slice(1))) return true;
+      } else if (pat.endsWith('/')) {
+        if (norm.includes('/' + pat) || norm.startsWith(pat)) return true;
+      } else {
+        if (norm === pat || norm.endsWith('/' + pat) || norm.includes(pat)) return true;
+      }
+    }
+    return false;
+  }
+
+  function resolveFileModeForProfile(projName, filePath, isBinary, profile = getProfile()) {
+    if (isBinary) return 'skip';
+    const fullKey = `${projName}/${filePath}`;
+    const pm = profile?.pathModes || {};
+    const savedMode = pm[fullKey] || pm[filePath];
+    if (savedMode && ['full', 'skel', 'skip'].includes(savedMode)) {
+      return savedMode;
+    }
+    const pats = profile?.ignorePatterns ?? DEFAULT_IGNORES;
+    if (matchesIgnore(filePath, pats) || matchesIgnore(fullKey, pats)) {
+      return 'skip';
+    }
+    return 'full';
+  }
+
+  function applyActiveProfileToProjects({ respectPathModes = true } = {}) {
+    const profile = getProfile();
+    const pats = profile.ignorePatterns ?? DEFAULT_IGNORES;
+    for (const p of projects) {
+      for (const f of p.files) {
+        if (f.isBinary) {
+          f.mode = 'skip';
+          continue;
+        }
+        if (respectPathModes) {
+          f.mode = resolveFileModeForProfile(p.name, f.path, false, profile);
+        } else {
+          const fullKey = `${p.name}/${f.path}`;
+          if (matchesIgnore(f.path, pats) || matchesIgnore(fullKey, pats)) {
+            f.mode = 'skip';
+          } else if (f.mode === 'skip') {
+            f.mode = 'full';
+          }
+        }
+      }
+    }
+  }
+
+  // --- Balanced JS Literal Scanner (for Schema Objects, Arrays & Factory return { ... }) ---
+  function scanDelimitedItems(lines, startIdx, openCh, closeCh, maxLines = 450) {
+    const firstLine = lines[startIdx];
+    const startCol = firstLine.indexOf(openCh);
+    if (startCol === -1) return null;
+
+    let braceD = 0, brackD = 0, parenD = 0;
+    let inS = false, inD = false, inT = false, inBlock = false, esc = false;
+    let started = false;
+    let currentChunk = '';
+    const chunks = [];
+    const limit = Math.min(lines.length, startIdx + maxLines);
+
+    for (let li = startIdx; li < limit; li++) {
+      const line = lines[li];
+      const cStart = (li === startIdx) ? startCol : 0;
+      for (let ci = cStart; ci < line.length; ci++) {
+        const ch = line[ci];
+        const next = line[ci + 1] || '';
+
+        if (inBlock) {
+          if (ch === '*' && next === '/') { inBlock = false; ci++; }
+          continue;
+        }
+        if (inS || inD || inT) {
+          currentChunk += ch;
+          if (esc) { esc = false; continue; }
+          if (ch === '\\') { esc = true; continue; }
+          if (inS && ch === "'") inS = false;
+          else if (inD && ch === '"') inD = false;
+          else if (inT && ch === '`') inT = false;
+          continue;
+        }
+
+        if (ch === '/' && next === '/') break;
+        if (ch === '/' && next === '*') { inBlock = true; ci++; continue; }
+
+        if (ch === "'") { inS = true; currentChunk += ch; continue; }
+        if (ch === '"') { inD = true; currentChunk += ch; continue; }
+        if (ch === '`') { inT = true; currentChunk += ch; continue; }
+
+        const isRootLevel = (openCh === '{')
+          ? (braceD === 1 && brackD === 0 && parenD === 0)
+          : (openCh === '[')
+            ? (brackD === 1 && braceD === 0 && parenD === 0)
+            : (parenD === 1 && braceD === 0 && brackD === 0);
+
+        if (started && isRootLevel && ch === ',') {
+          const clean = currentChunk.trim();
+          if (clean) chunks.push(clean);
+          currentChunk = '';
+          continue;
+        }
+
+        if (ch === '{') braceD++;
+        else if (ch === '}') braceD--;
+        else if (ch === '[') brackD++;
+        else if (ch === ']') brackD--;
+        else if (ch === '(') parenD++;
+        else if (ch === ')') parenD--;
+
+        if (!started) {
+          started = true;
+          continue;
+        }
+
+        const closedNow = (openCh === '{' && braceD === 0 && ch === '}') ||
+                          (openCh === '[' && brackD === 0 && ch === ']') ||
+                          (openCh === '(' && parenD === 0 && ch === ')');
+        if (closedNow) {
+          const clean = currentChunk.trim();
+          if (clean) chunks.push(clean);
+          return { chunks, endIdx: li };
+        }
+
+        currentChunk += ch;
+      }
+      if (started && currentChunk && !currentChunk.endsWith(' ')) {
+        currentChunk += ' ';
+      }
+    }
+    return null;
+  }
+
+  function compactPropChunk(chunk, { keepValues = true } = {}) {
+    const norm = chunk.replace(/\s+/g, ' ').trim();
+    if (!norm) return '';
+
+    // Method shorthand: foo(a, b) { ... }
+    const meth = norm.match(/^((?:async\s+)?[A-Za-z0-9_$]+)\s*(\([^)]*\))\s*\{/);
+    if (meth) {
+      return `${meth[1]}${meth[2]} { ... }`;
+    }
+
+    // Spread: ...other
+    if (norm.startsWith('...')) {
+      return norm.length > 50 ? norm.slice(0, 47) + '...' : norm;
+    }
+
+    // Find top-level colon separating key and value
+    let colonIdx = -1;
+    let inS = false, inD = false, inT = false, esc = false;
+    let dB = 0, dK = 0, dP = 0;
+    for (let i = 0; i < norm.length; i++) {
+      const ch = norm[i];
+      if (inS || inD || inT) {
+        if (esc) { esc = false; continue; }
+        if (ch === '\\') { esc = true; continue; }
+        if (inS && ch === "'") inS = false;
+        else if (inD && ch === '"') inD = false;
+        else if (inT && ch === '`') inT = false;
+        continue;
+      }
+      if (ch === "'") inS = true;
+      else if (ch === '"') inD = true;
+      else if (ch === '`') inT = true;
+      else if (ch === '{') dB++;
+      else if (ch === '}') dB--;
+      else if (ch === '[') dK++;
+      else if (ch === ']') dK--;
+      else if (ch === '(') dP++;
+      else if (ch === ')') dP--;
+      else if (ch === ':' && dB === 0 && dK === 0 && dP === 0) {
+        colonIdx = i;
+        break;
+      }
+    }
+
+    // Shorthand property (e.g. "getState", "playOrResume")
+    if (colonIdx === -1) {
+      return norm.length > 50 ? norm.slice(0, 47) + '...' : norm;
+    }
+
+    const key = norm.slice(0, colonIdx).trim();
+    const val = norm.slice(colonIdx + 1).trim();
+
+    if (!keepValues) return key;
+
+    // Arrow or function expression
+    const fnMatch = val.match(/^((?:async\s+)?(?:\([^)]*\)|[A-Za-z0-9_$]+)\s*=>|(?:async\s+)?function\s*[A-Za-z0-9_$]*\s*\([^)]*\))/);
+    if (fnMatch) {
+      return `${key}: ${fnMatch[1]} { ... }`;
+    }
+    if (val.startsWith('{')) {
+      // Peek id/name/label if present for rich schema hints
+      const idM = val.match(/\bid\s*:\s*(['"`][^'"`]{1,36}['"`])/);
+      const nameM = val.match(/\b(?:name|label)\s*:\s*(['"`][^'"`]{1,40}['"`])/);
+      const hints = [];
+      if (idM) hints.push(`id: ${idM[1]}`);
+      if (nameM) hints.push(`label: ${nameM[1]}`);
+      return hints.length ? `${key}: { ${hints.join(', ')}, ... }` : `${key}: { ... }`;
+    }
+    if (val.startsWith('[')) {
+      return val.length <= 42 ? `${key}: ${val}` : `${key}: [ ... ]`;
+    }
+    if (val.length > 48) {
+      return `${key}: ${val.slice(0, 44)}...`;
+    }
+    return `${key}: ${val}`;
+  }
+
+  function compactArrayItem(chunk) {
+    const norm = chunk.replace(/\s+/g, ' ').trim();
+    if (!norm) return '';
+    if (norm.startsWith('{')) {
+      const idM = norm.match(/\bid\s*:\s*(['"`][^'"`]{1,40}['"`])/);
+      const nameM = norm.match(/\b(?:name|label)\s*:\s*(['"`][^'"`]{1,44}['"`])/);
+      const hints = [];
+      if (idM) hints.push(`id: ${idM[1]}`);
+      if (nameM) hints.push(`name: ${nameM[1]}`);
+      return hints.length ? `{ ${hints.join(', ')}, ... }` : '{ ... }';
+    }
+    return norm.length > 44 ? norm.slice(0, 40) + '...' : norm;
+  }
+
+  function formatObjectBlock(headerPrefix, indent, items, maxKeys = 28) {
+    const shown = items.slice(0, maxKeys);
+    const extra = items.length - shown.length;
+    const singleLine = `${headerPrefix}{ ${shown.join(', ')}${extra > 0 ? `, /* +${extra} more */` : ''} }`;
+    if (singleLine.length <= 110 && shown.length <= 8) {
+      return singleLine;
+    }
+    const innerIndent = indent + '  ';
+    const body = shown.map(x => `${innerIndent}${x},`).join('\n');
+    const tail = extra > 0 ? `\n${innerIndent}// ... (+${extra} more keys)` : '';
+    return `${headerPrefix}{\n${body}${tail}\n${indent}}`;
+  }
+
+  function formatArrayBlock(headerPrefix, indent, items, maxItems = 14) {
+    const shown = items.slice(0, maxItems);
+    const extra = items.length - shown.length;
+    const singleLine = `${headerPrefix}[ ${shown.join(', ')}${extra > 0 ? `, /* +${extra} more */` : ''} ]`;
+    if (singleLine.length <= 110 && shown.length <= 8) {
+      return singleLine;
+    }
+    const innerIndent = indent + '  ';
+    const body = shown.map(x => `${innerIndent}${x},`).join('\n');
+    const tail = extra > 0 ? `\n${innerIndent}// ... (+${extra} more items)` : '';
+    return `${headerPrefix}[\n${body}${tail}\n${indent}]`;
+  }
+
+  // --- CSS Skeletonizer (with Compact CSS option) ---
+  function buildCssSkeleton(content, compactCss) {
+    const lines = content.split(/\r?\n/);
+
+    if (!compactCss) {
+      const kept = [];
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t) continue;
+        if (t.startsWith('@keyframes') || t.startsWith('@media') || t.startsWith(':root') || /^(--[a-z0-9-_]+)\s*:/.test(t)) {
+          kept.push(line);
+        } else if (t.endsWith('{') && !t.startsWith('/*')) {
+          kept.push(t.replace(/\{$/, '{ ... }'));
+        }
+      }
+      return kept.length ? kept.slice(0, 120).join('\n') : `/* CSS skeleton: ${lines.length} lines */`;
+    }
+
+    // Compact CSS: only :root / custom properties (--vars), top-level #id container selectors, and @keyframes
+    const kept = [];
+    const seenIds = new Set();
+    let currentSelector = '';
+    let currentVars = [];
+    let braceDepth = 0;
+
+    function flushSelectorVars() {
+      if (currentVars.length > 0 && currentSelector) {
+        kept.push(`${currentSelector} {`);
+        for (const v of currentVars) kept.push(`  ${v}`);
+        kept.push('}');
+      }
+      currentVars = [];
+    }
+
+    for (const raw of lines) {
+      const t = raw.trim();
+      if (!t || t.startsWith('/*') || t.startsWith('*')) continue;
+
+      if (braceDepth === 0) {
+        if (t.startsWith('@keyframes ')) {
+          kept.push(t.replace(/\{.*$/, '{ ... }').trim());
+        } else if (t.endsWith('{')) {
+          const sel = t.slice(0, -1).trim();
+          currentSelector = sel;
+          currentVars = [];
+          // Keep clean top-level #id selectors (skip :hover, :disabled, :focus, :not, descendant chains)
+          const parts = sel.split(',').map(s => s.trim());
+          for (const part of parts) {
+            if (/^#[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?$/.test(part) && !seenIds.has(part)) {
+              seenIds.add(part);
+            }
+          }
+        }
+      } else if (braceDepth === 1) {
+        if (/^--[a-zA-Z0-9_-]+\s*:/.test(t)) {
+          currentVars.push(t);
+        }
+      }
+
+      const opens = (t.match(/\{/g) || []).length;
+      const closes = (t.match(/\}/g) || []).length;
+      braceDepth += opens - closes;
+      if (braceDepth <= 0) {
+        braceDepth = 0;
+        flushSelectorVars();
+        currentSelector = '';
+      }
+    }
+
+    if (seenIds.size > 0) {
+      kept.push(`/* Main IDs / States: ${[...seenIds].join(', ')} */`);
+    }
+
+    return kept.length
+      ? `/* [Compact CSS Skeleton: ${lines.length} lines -> ${kept.length} lines] */\n` + kept.join('\n')
+      : `/* Compact CSS: no :root vars, #ids, or @keyframes (${lines.length} lines) */`;
+  }
+
+  // --- Python Multi-line Signature Scanner ---
+  function stripPyLineComment(line) {
+    let inS = false, inD = false, esc = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inS || inD) {
+        if (esc) { esc = false; continue; }
+        if (ch === '\\') { esc = true; continue; }
+        if (inS && ch === "'") inS = false;
+        else if (inD && ch === '"') inD = false;
+        continue;
+      }
+      if (ch === "'") inS = true;
+      else if (ch === '"') inD = true;
+      else if (ch === '#') return line.slice(0, i);
+    }
+    return line;
+  }
+
+  function scanPythonClause(lines, startIdx, requireColon = true, maxLines = 30) {
+    let parenD = 0, brackD = 0, braceD = 0;
+    const collected = [];
+    const limit = Math.min(lines.length, startIdx + maxLines);
+
+    for (let li = startIdx; li < limit; li++) {
+      const raw = lines[li];
+      const code = stripPyLineComment(raw);
+      collected.push(raw);
+
+      let inS = false, inD = false, esc = false;
+      for (let ci = 0; ci < code.length; ci++) {
+        const ch = code[ci];
+        if (inS || inD) {
+          if (esc) { esc = false; continue; }
+          if (ch === '\\') { esc = true; continue; }
+          if (inS && ch === "'") inS = false;
+          else if (inD && ch === '"') inD = false;
+          continue;
+        }
+        if (ch === "'") inS = true;
+        else if (ch === '"') inD = true;
+        else if (ch === '(') parenD++;
+        else if (ch === ')') parenD--;
+        else if (ch === '[') brackD++;
+        else if (ch === ']') brackD--;
+        else if (ch === '{') braceD++;
+        else if (ch === '}') braceD--;
+      }
+
+      const balanced = parenD <= 0 && brackD <= 0 && braceD <= 0;
+      const trimmedCode = code.trim();
+      if (balanced && (!requireColon || trimmedCode.endsWith(':'))) {
+        if (collected.length === 1) {
+          return { text: raw, endIdx: li };
+        }
+        const indent = collected[0].match(/^(\s*)/)[1];
+        const joined = collected
+          .map(s => stripPyLineComment(s).trim())
+          .filter(Boolean)
+          .join(' ')
+          .replace(/\(\s+/g, '(')
+          .replace(/\s+\)/g, ')')
+          .replace(/,\s*\)/g, ')')
+          .replace(/\s+,/g, ',');
+        const compact = indent + joined;
+        return {
+          text: compact.length <= 165 ? compact : collected.join('\n'),
+          endIdx: li
+        };
+      }
+    }
+    return { text: lines[startIdx], endIdx: startIdx };
+  }
+
+  // --- Main Smart Skeletonizer ---
+  function buildSkeleton(path, content) {
+    if (!content) return '';
+    const ext = getExt(path);
+    const lines = content.split(/\r?\n/);
+
+    if (ext === 'json') {
+      try {
+        const obj = JSON.parse(content);
+        return JSON.stringify(summarizeJson(obj, 0), null, 2);
+      } catch {
+        return lines.slice(0, 30).join('\n') + (lines.length > 30 ? `\n// ... (${lines.length - 30} lines omitted)` : '');
+      }
+    }
+
+    if (ext === 'css' || ext === 'scss') {
+      return buildCssSkeleton(content, getProfile().compactCss !== false);
+    }
+
+    if (ext === 'md' || ext === 'txt') {
+      const kept = lines.filter(l => /^#{1,4}\s+/.test(l.trim()) || /^[-*]\s+\*\*/.test(l.trim()));
+      return kept.length ? kept.join('\n') : lines.slice(0, 20).join('\n');
+    }
+
+    const fmtLineTag = (startIdx, endIdx = startIdx) =>
+      endIdx > startIdx ? `L${startIdx + 1}-${endIdx + 1}: ` : `L${startIdx + 1}: `;
+
+    if (ext === 'py') {
+      const kept = [];
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        const t = l.trim();
+        if (/^(?:async\s+)?def\s+|^class\s+/.test(t)) {
+          const res = scanPythonClause(lines, i, true, 32);
+          kept.push(fmtLineTag(i, res.endIdx) + res.text);
+          i = res.endIdx;
+        } else if (t.startsWith('@')) {
+          if (stripPyLineComment(t).includes('(')) {
+            const res = scanPythonClause(lines, i, false, 18);
+            kept.push(fmtLineTag(i, res.endIdx) + res.text);
+            i = res.endIdx;
+          } else {
+            kept.push(fmtLineTag(i) + l);
+          }
+        } else if (/^(?:from\s+\S+\s+import\s+|import\s+)/.test(t)) {
+          if (stripPyLineComment(t).includes('(')) {
+            const res = scanPythonClause(lines, i, false, 18);
+            kept.push(res.text);
+            i = res.endIdx;
+          } else {
+            kept.push(l);
+          }
+        }
+      }
+      if (kept.length > 0) {
+        const outText = kept.join('\n');
+        const outLines = outText.split('\n').length;
+        return `# [Skeleton: ${outLines} structural lines extracted from ${lines.length} lines]\n` + outText;
+      }
+      return lines.slice(0, 25).join('\n');
+    }
+
+    // JS / TS / JSX / TSX / MJS / CJS
+    if (['js','mjs','cjs','ts','tsx','jsx'].includes(ext)) {
+      const kept = [];
+      let inImport = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        const t = raw.trim();
+        if (!t) continue;
+        const indent = raw.match(/^(\s*)/)[1];
+
+        if (inImport) {
+          kept.push(raw);
+          if (t.includes(';') || t.includes(' from ')) inImport = false;
+          continue;
+        }
+        if (/^import\s/.test(t)) {
+          kept.push(raw);
+          if (!t.includes(' from ') && !t.endsWith(';')) inImport = true;
+          continue;
+        }
+
+        // 1. Exported or SCREAMING_CASE constant objects/arrays — preserve schema keys!
+        const objConstM = t.match(/^((?:export\s+)?const\s+(?:[A-Z0-9_]{3,}|[A-Za-z0-9_$]+)\s*=\s*)\{\s*$/);
+        if (objConstM && (t.startsWith('export ') || /^const\s+[A-Z0-9_]{3,}\s*=/.test(t))) {
+          const scanned = scanDelimitedItems(lines, i, '{', '}');
+          if (scanned && scanned.chunks.length > 0) {
+            const items = scanned.chunks.map(c => compactPropChunk(c, { keepValues: true })).filter(Boolean);
+            kept.push(fmtLineTag(i, scanned.endIdx) + formatObjectBlock(`${indent}${objConstM[1]}`, indent, items, 28) + ';');
+            i = scanned.endIdx;
+            continue;
+          }
+        }
+
+        const arrConstM = t.match(/^((?:export\s+)?const\s+(?:[A-Z0-9_]{3,}|[A-Za-z0-9_$]+)\s*=\s*)\[\s*$/);
+        if (arrConstM && (t.startsWith('export ') || /^const\s+[A-Z0-9_]{3,}\s*=/.test(t))) {
+          const scanned = scanDelimitedItems(lines, i, '[', ']');
+          if (scanned && scanned.chunks.length > 0) {
+            const items = scanned.chunks.map(compactArrayItem).filter(Boolean);
+            kept.push(fmtLineTag(i, scanned.endIdx) + formatArrayBlock(`${indent}${arrConstM[1]}`, indent, items, 14) + ';');
+            i = scanned.endIdx;
+            continue;
+          }
+        }
+
+        // 2. Function-scoped chat/extension state schema initializers (e.g. ctx.chatMetadata[EXT_KEY] = { ... })
+        const stateInitM = t.match(/^((?:[A-Za-z0-9_$.?]+\.)?(?:chatMetadata|extensionSettings)\s*\[[^\]]+\](?:\s*\[[^\]]+\])*\s*=\s*)\{\s*$/);
+        if (stateInitM) {
+          const scanned = scanDelimitedItems(lines, i, '{', '}', 140);
+          if (scanned && scanned.chunks.length > 0) {
+            const items = scanned.chunks.map(c => compactPropChunk(c, { keepValues: true })).filter(Boolean);
+            kept.push(fmtLineTag(i, scanned.endIdx) + formatObjectBlock(`${indent}${stateInitM[1]}`, indent, items, 32) + ';');
+            i = scanned.endIdx;
+            continue;
+          }
+        }
+
+        // 3. Factory / module return { ... } blocks — expose public API surface!
+        if (/^return\s*\{/.test(t)) {
+          const scanned = scanDelimitedItems(lines, i, '{', '}', 120);
+          if (scanned && scanned.chunks.length > 0) {
+            const items = scanned.chunks.map(c => compactPropChunk(c, { keepValues: true })).filter(Boolean);
+            kept.push(fmtLineTag(i, scanned.endIdx) + formatObjectBlock(`${indent}return `, indent, items, 30) + ';');
+            i = scanned.endIdx;
+            continue;
+          }
+        }
+
+        // 4. Multi-line JS function signatures (e.g. export function createRenderer(\n ... \n) {)
+        const fnHeaderM = t.match(/^((?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+[A-Za-z0-9_$]+)\s*\(/);
+        if (fnHeaderM && !t.includes(')')) {
+          const scanned = scanDelimitedItems(lines, i, '(', ')', 24);
+          if (scanned && scanned.endIdx > i) {
+            const argsStr = scanned.chunks.map(c => c.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ');
+            const fullSig = `${indent}${fnHeaderM[1]}(${argsStr}) {`;
+            kept.push(fmtLineTag(i, scanned.endIdx) + (fullSig.length > 165 ? fullSig.slice(0, 160) + '...) {' : fullSig));
+            i = scanned.endIdx;
+            continue;
+          }
+        }
+
+        // 5. Structural declarations & cross-module/extension hooks
+        if (/^export\s+(default\s+)?(async\s+)?(function|class|const|let|var)\b/.test(t) ||
+            /^(async\s+)?function\s+[A-Za-z0-9_$]+\s*\(/.test(t) ||
+            /^class\s+[A-Za-z0-9_$]+/.test(t) ||
+            /^const\s+[A-Z0-9_]{3,}\s*=/.test(t) ||
+            /eventSource\.on\(|setExtensionPrompt\(|chatMetadata|extensionSettings|localStorage\.(get|set)Item|window\.addEventListener\(|dispatchEvent\(|new\s+CustomEvent\(/.test(t)) {
+          const compact = raw.length > 160 ? raw.slice(0, 156) + ' ...' : raw;
+          kept.push(fmtLineTag(i) + compact);
+        }
+      }
+      if (kept.length > 0) {
+        const outText = kept.join('\n');
+        const outLines = outText.split('\n').length;
+        return `// [Skeleton: ${outLines} structural lines extracted from ${lines.length} lines]\n` + outText;
+      }
+    }
+
+
+    // C / C++ / Java / C# (brace-delimited systems & OOP languages)
+    if (['c','h','cpp','cc','cxx','hpp','hh','hxx','java','cs'].includes(ext)) {
+      const kept = [];
+      const isCStyle = ['c','h','cpp','cc','cxx','hpp','hh','hxx'].includes(ext);
+      const isHeader = ['h','hpp','hh','hxx'].includes(ext);
+      let inBlockComment = false;
+      const CONTROL_KW = /^(?:if|else|for|while|switch|catch|return|delete|throw|new|case|default|do|try|sizeof|decltype|static_assert|co_return|co_await|lock|using|foreach|fixed|checked|unchecked)\b/;
+
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        let t = raw.trim();
+        if (!t) continue;
+
+        if (inBlockComment) {
+          if (t.includes('*/')) inBlockComment = false;
+          continue;
+        }
+        if (t.startsWith('/*')) {
+          if (!t.includes('*/')) inBlockComment = true;
+          continue;
+        }
+        if (t.startsWith('//')) continue;
+
+        const indent = raw.match(/^(\s*)/)[1];
+
+        // Preprocessor / package / import / using directives
+        if (isCStyle && /^#\s*(?:include|define|pragma|ifndef|ifdef|endif)\b/.test(t)) {
+          const compact = raw.length > 150 ? raw.slice(0, 146) + ' ...' : raw;
+          kept.push(t.startsWith('#define') ? fmtLineTag(i) + compact : compact);
+          continue;
+        }
+        if (!isCStyle && /^(?:package\s+|import\s+|using\s+)/.test(t) && !t.includes('(')) {
+          kept.push(raw);
+          continue;
+        }
+        if (isCStyle && /^using\s+namespace\b/.test(t)) {
+          kept.push(raw);
+          continue;
+        }
+
+        // Annotations / attributes (@Override, [SerializeField], [[nodiscard]])
+        if (/^(?:@[A-Za-z_][A-Za-z0-9_.]*|\[[A-Za-z_][A-Za-z0-9_.,\s()="']*\]|\[\[[A-Za-z_:,\s()]+\]\])/.test(t)) {
+          kept.push(fmtLineTag(i) + (raw.length > 140 ? raw.slice(0, 136) + ' ...' : raw));
+          continue;
+        }
+
+        // C++ access specifiers
+        if (isCStyle && /^(?:public|private|protected)\s*:$/.test(t)) {
+          kept.push(raw);
+          continue;
+        }
+
+        // Namespace, template, class, struct, enum, interface, record, union, typedef
+        if (/^(?:export\s+)?(?:public|private|protected|internal|abstract|final|sealed|static|partial|readonly|ref|template\s*<[^>]*>|\s)*(?:namespace|class|struct|enum(?:\s+class)?|interface|record|union)\s+[A-Za-z_][A-Za-z0-9_:]*/.test(t) ||
+            (isCStyle && /^typedef\s+/.test(t))) {
+          const compact = raw.length > 160 ? raw.slice(0, 156) + ' ...' : raw;
+          kept.push(fmtLineTag(i) + compact);
+          continue;
+        }
+
+        // Header member fields (e.g. float lastTime; in Game.h)
+        if (isHeader && indent.length > 0 && !t.includes('(') && t.endsWith(';') &&
+            /^(?:const|static|mutable|volatile|unsigned|signed|inline|constexpr|std::|[A-Za-z_])[A-Za-z0-9_:<>,\s*&]+\s+[A-Za-z_][A-Za-z0-9_[\]]*\s*(?:=[^;]+)?;$/.test(t)) {
+          kept.push(fmtLineTag(i) + (raw.length > 150 ? raw.slice(0, 146) + ' ...' : raw));
+          continue;
+        }
+
+        // Function / method / constructor / destructor signatures (single-line or multi-line)
+        if (!CONTROL_KW.test(t) && t.includes('(') && !t.startsWith('=') && !t.includes('->')) {
+          const codePart = t.replace(/\/\/.*$/, '').trim();
+          // Skip obvious function calls inside bodies: foo(bar); unless in header or has return type / qualifiers
+          const looksLikeSignature =
+            /(?:^|\s)(?:virtual|static|inline|constexpr|explicit|extern|public|private|protected|internal|override|async|void|int|float|double|bool|char|auto|size_t|string|String|Task|const)\b/.test(codePart) ||
+            /^[~A-Za-z_][A-Za-z0-9_:<>~*&]*\s+[A-Za-z_~][A-Za-z0-9_:~]*\s*\(/.test(codePart) ||
+            (isHeader && /^[~A-Za-z_][A-Za-z0-9_]*\s*\(/.test(codePart));
+
+          if (looksLikeSignature) {
+            if (!codePart.includes(')')) {
+              // Multi-line signature
+              const scanned = scanDelimitedItems(lines, i, '(', ')', 20);
+              if (scanned && scanned.endIdx > i) {
+                const headBefore = raw.slice(0, raw.indexOf('('));
+                const argsStr = scanned.chunks.map(c => c.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ');
+                const tailLine = lines[scanned.endIdx];
+                const afterClose = tailLine.slice(tailLine.indexOf(')') + 1).replace(/\/\/.*$/, '').trim();
+                const fullSig = `${headBefore}(${argsStr})${afterClose ? ' ' + afterClose : ''}`;
+                kept.push(fmtLineTag(i, scanned.endIdx) + (fullSig.length > 165 ? fullSig.slice(0, 160) + ' ...' : fullSig));
+                i = scanned.endIdx;
+                continue;
+              }
+            } else if (codePart.endsWith('{') || codePart.endsWith(';') || codePart.endsWith(')') || /\)\s*(?:const|override|final|noexcept|->\s*\S+|throws\s+\S+|\s)*[{;]?$/.test(codePart)) {
+              const compact = raw.length > 160 ? raw.slice(0, 156) + ' ...' : raw;
+              kept.push(fmtLineTag(i) + compact);
+              continue;
+            }
+          }
+        }
+      }
+
+      if (kept.length > 0) {
+        const outText = kept.join('\n');
+        const outLines = outText.split('\n').length;
+        return `// [Skeleton: ${outLines} structural lines extracted from ${lines.length} lines]\n` + outText;
+      }
+    }
+
+    if (lines.length <= 40) return content;
+    return [
+      ...lines.slice(0, 22),
+      `\n... (${lines.length - 30} lines omitted in skeleton mode) ...\n`,
+      ...lines.slice(-8)
+    ].join('\n');
+  }
+
+  function rebuildAllSkeletons() {
+    for (const p of projects) {
+      for (const f of p.files) {
+        if (f.isBinary) continue;
+        f.skelContent = buildSkeleton(f.path, f.content);
+        f.skelTokens = estimateTokens(f.skelContent);
+      }
+    }
+  }
+
+  function summarizeJson(val, depth) {
+    if (val === null || typeof val !== 'object') return val;
+    if (depth >= 2) {
+      if (Array.isArray(val)) return `[Array(${val.length})]`;
+      return `{Object(${Object.keys(val).length} keys)}`;
+    }
+    if (Array.isArray(val)) {
+      if (val.length === 0) return [];
+      const sample = val.slice(0, 2).map(v => summarizeJson(v, depth + 1));
+      if (val.length > 2) sample.push(`... (${val.length - 2} more items)`);
+      return sample;
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      out[k] = summarizeJson(v, depth + 1);
+    }
+    return out;
+  }
+
+  // Native ZIP Unpacker (Central Directory based)
+  async function unpackZipFile(file) {
+    const buf = await file.arrayBuffer();
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    const td = new TextDecoder('utf-8', { fatal: false });
+
+    const minOffset = Math.max(0, bytes.length - 65557);
+    let eocdPos = -1;
+    for (let i = bytes.length - 22; i >= minOffset; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdPos = i;
+        break;
+      }
+    }
+    if (eocdPos === -1) {
+      throw new Error(`Invalid ZIP archive: ${file.name}`);
+    }
+
+    const totalEntries = view.getUint16(eocdPos + 10, true);
+    const cdOffset = view.getUint32(eocdPos + 16, true);
+
+    const rawEntries = [];
+    let pos = cdOffset;
+    for (let i = 0; i < totalEntries; i++) {
+      if (pos + 46 > bytes.length || view.getUint32(pos, true) !== 0x02014b50) break;
+      const method = view.getUint16(pos + 10, true);
+      const compSize = view.getUint32(pos + 20, true);
+      const uncompSize = view.getUint32(pos + 24, true);
+      const nameLen = view.getUint16(pos + 28, true);
+      const extraLen = view.getUint16(pos + 30, true);
+      const commentLen = view.getUint16(pos + 32, true);
+      const localOffset = view.getUint32(pos + 42, true);
+
+      const entryName = td.decode(bytes.subarray(pos + 46, pos + 46 + nameLen)).replace(/\\/g, '/');
+      pos += 46 + nameLen + extraLen + commentLen;
+
+      if (entryName.endsWith('/') || entryName.startsWith('__MACOSX/')) continue;
+
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) continue;
+      const lNameLen = view.getUint16(localOffset + 26, true);
+      const lExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+      const slice = bytes.subarray(dataStart, dataStart + compSize);
+
+      if (BINARY_EXTS.has(getExt(entryName))) {
+        rawEntries.push({ path: entryName, size: uncompSize, bytes: new Uint8Array(0), preBinary: true });
+        continue;
+      }
+
+      let outBytes;
+      if (method === 0) {
+        outBytes = slice;
+      } else if (method === 8) {
+        if (typeof DecompressionStream === 'undefined') {
+          throw new Error('Browser does not support DecompressionStream("deflate-raw").');
+        }
+        const stream = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        const decompressed = await new Response(stream).arrayBuffer();
+        outBytes = new Uint8Array(decompressed);
+      } else {
+        rawEntries.push({ path: entryName, size: uncompSize, bytes: new Uint8Array(0), unsupported: true });
+        continue;
+      }
+
+      rawEntries.push({ path: entryName, size: outBytes.length, bytes: outBytes });
+    }
+
+    let projName = file.name.replace(/\.zip$/i, '');
+    const firstSegments = new Set(rawEntries.map(e => e.path.includes('/') ? e.path.split('/')[0] : ''));
+    if (firstSegments.size === 1) {
+      const rootSeg = [...firstSegments][0];
+      if (rootSeg) {
+        projName = rootSeg;
+        for (const e of rawEntries) {
+          e.path = e.path.slice(rootSeg.length + 1);
+        }
+      }
+    }
+
+    addProjectFromRawEntries(projName, 'zip', rawEntries);
+  }
+
+  function addProjectFromRawEntries(name, source, rawEntries) {
+    const profile = getProfile();
+    const td = new TextDecoder('utf-8', { fatal: false });
+
+    const files = rawEntries
+      .filter(e => e.path)
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .map(e => {
+        const binary = e.preBinary || e.unsupported || isLikelyBinary(e.bytes, e.path);
+        const content = binary ? '' : td.decode(e.bytes);
+        const mode = resolveFileModeForProfile(name, e.path, binary, profile);
+
+        const skelContent = binary ? '' : buildSkeleton(e.path, content);
+        return {
+          id: 'f_' + (uidCounter++),
+          path: e.path,
+          size: e.size,
+          content,
+          isBinary: binary,
+          mode,
+          fullTokens: binary ? 0 : estimateTokens(content),
+          skelContent,
+          skelTokens: binary ? 0 : estimateTokens(skelContent)
+        };
+      });
+
+    const existingIdx = projects.findIndex(p => p.name === name);
+    const projObj = {
+      id: 'p_' + (uidCounter++),
+      name,
+      source,
+      collapsed: false,
+      files
+    };
+    if (existingIdx >= 0) {
+      projects[existingIdx] = projObj;
+      showToast(`Updated "${name}" (${files.length} files)`);
+    } else {
+      projects.push(projObj);
+      showToast(`Added "${name}" (${files.length} files)`);
+    }
+
+    if (!selectedFileId && files.length > 0) {
+      const firstText = files.find(f => !f.isBinary);
+      if (firstText) selectedFileId = firstText.id;
+    }
+
+    renderAll();
+  }
+
+  async function readAllDirectoryEntries(dirEntry, prefix = '') {
+    const reader = dirEntry.createReader();
+    const entries = [];
+    while (true) {
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      entries.push(...batch);
+    }
+    const results = [];
+    for (const entry of entries) {
+      const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory) {
+        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        const sub = await readAllDirectoryEntries(entry, relPath);
+        results.push(...sub);
+      } else if (entry.isFile) {
+        const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+        const buf = await file.arrayBuffer();
+        results.push({ path: relPath, size: file.size, bytes: new Uint8Array(buf) });
+      }
+    }
+    return results;
+  }
+
+  async function handleDroppedDataTransfer(dt) {
+    // CRITICAL: Snapshot all FileSystemDirectoryEntry and File handles synchronously
+    // BEFORE any `await`, because browsers clear DataTransfer/DataTransferItemList
+    // as soon as the drop handler yields to the event loop.
+    const dirEntries = [];
+    const zipFiles = [];
+    const looseFiles = [];
+
+    const items = [...(dt.items || [])];
+    if (items.length > 0) {
+      for (const item of items) {
+        if (item.kind !== 'file') continue;
+        const entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
+        if (entry && entry.isDirectory) {
+          dirEntries.push(entry);
+        } else {
+          const file = item.getAsFile();
+          if (!file) continue;
+          if (file.name.toLowerCase().endsWith('.zip')) zipFiles.push(file);
+          else looseFiles.push(file);
+        }
+      }
+    } else if (dt.files && dt.files.length > 0) {
+      for (const file of [...dt.files]) {
+        if (file.name.toLowerCase().endsWith('.zip')) zipFiles.push(file);
+        else looseFiles.push(file);
+      }
+    }
+
+    let addedCount = 0;
+    const errors = [];
+
+    for (const dirEntry of dirEntries) {
+      try {
+        const rawEntries = await readAllDirectoryEntries(dirEntry, '');
+        addProjectFromRawEntries(dirEntry.name, 'folder', rawEntries);
+        addedCount++;
+      } catch (err) {
+        errors.push(`${dirEntry.name}: ${err?.message || 'read error'}`);
+      }
+    }
+
+    for (const zf of zipFiles) {
+      try {
+        await unpackZipFile(zf);
+        addedCount++;
+      } catch (err) {
+        console.error('[ContextStitch] ZIP unpack failed:', zf.name, err);
+        errors.push(`${zf.name}: ${err?.message || 'unpack failed'}`);
+      }
+    }
+
+    if (looseFiles.length > 0) {
+      const rawEntries = [];
+      for (const f of looseFiles) {
+        const buf = await f.arrayBuffer();
+        rawEntries.push({ path: f.name, size: f.size, bytes: new Uint8Array(buf) });
+      }
+      addProjectFromRawEntries('Loose Files', 'files', rawEntries);
+      addedCount++;
+    }
+
+    if (errors.length > 0) {
+      showToast(`Loaded ${addedCount} • Failed: ${errors[0]}`);
+    } else if (addedCount > 1) {
+      showToast(`Loaded ${addedCount} projects`);
+    }
+  }
+
+  async function handleFileListInput(fileList, isFolder) {
+    const files = [...fileList];
+    if (!files.length) return;
+
+    if (isFolder) {
+      const firstRel = files[0].webkitRelativePath || '';
+      const rootName = firstRel.includes('/') ? firstRel.split('/')[0] : 'Folder';
+      const rawEntries = [];
+      for (const f of files) {
+        const rel = f.webkitRelativePath ? f.webkitRelativePath.slice(rootName.length + 1) : f.name;
+        if (rel.includes('node_modules/') || rel.startsWith('.git/') || rel.includes('/.git/')) continue;
+        const buf = await f.arrayBuffer();
+        rawEntries.push({ path: rel, size: f.size, bytes: new Uint8Array(buf) });
+      }
+      addProjectFromRawEntries(rootName, 'folder', rawEntries);
+      return;
+    }
+
+    const loose = [];
+    for (const f of files) {
+      if (f.name.toLowerCase().endsWith('.zip')) {
+        try {
+          await unpackZipFile(f);
+        } catch (err) {
+          showToast(err.message || 'Failed to unpack ZIP');
+        }
+      } else {
+        loose.push(f);
+      }
+    }
+    if (loose.length > 0) {
+      const rawEntries = [];
+      for (const f of loose) {
+        const buf = await f.arrayBuffer();
+        rawEntries.push({ path: f.name, size: f.size, bytes: new Uint8Array(buf) });
+      }
+      addProjectFromRawEntries('Loose Files', 'files', rawEntries);
+    }
+  }
+
+  function buildAsciiTree(proj) {
+    const root = {};
+    for (const f of proj.files) {
+      if (f.mode === 'skip') continue;
+      const parts = f.path.split('/');
+      let cur = root;
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        if (i === parts.length - 1) {
+          cur[part] = f.mode === 'skel' ? '[skeleton]' : '[full]';
+        } else {
+          cur[part] = cur[part] || {};
+          cur = cur[part];
+        }
+      }
+    }
+    const lines = [proj.name + '/'];
+    function walk(node, prefix) {
+      const keys = Object.keys(node).sort((a, b) => {
+        const aDir = typeof node[a] === 'object';
+        const bDir = typeof node[b] === 'object';
+        if (aDir !== bDir) return aDir ? -1 : 1;
+        return a.localeCompare(b);
+      });
+      keys.forEach((k, idx) => {
+        const isLast = idx === keys.length - 1;
+        const branch = isLast ? '└── ' : '├── ';
+        const val = node[k];
+        if (typeof val === 'object') {
+          lines.push(prefix + branch + k + '/');
+          walk(val, prefix + (isLast ? '    ' : '│   '));
+        } else {
+          lines.push(`${prefix}${branch}${k} ${val}`);
+        }
+      });
+    }
+    walk(root, '');
+    return lines.join('\n');
+  }
+
+  function generateMarkdown() {
+    const profile = getProfile();
+    const parts = [];
+    parts.push(`# Context Pack (${store.activeProfile})`);
+    parts.push(`> Generated locally with ContextStitch v1.3.0 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
+
+    const hasPartial = projects.some(p => p.files.some(f => !f.isBinary && (f.mode === 'skel' || f.mode === 'skip')));
+    if (profile.includeAiHint !== false && projects.length > 0 && hasPartial) {
+      parts.push([
+        '> **AI File-Request Protocol:** Files marked `(skeleton)` show structure with source line numbers (`L<line>:` or `L<start>-<end>:`) and some files may be omitted. Whenever you need full source code to inspect, debug, or edit, end your reply with a fenced `contextstitch-request` block listing exact paths (one per line, optionally with `:start-end` line ranges for large files):',
+        '> ```contextstitch-request',
+        '> project-name/path/to/file.js',
+        '> project-name/path/to/large-file.js:410-560',
+        '> ```',
+        '> The user will paste that block into ContextStitch to send back a clean Full focus pack in one click.\n'
+      ].join('\n'));
+    }
+
+    if (profile.archNotes && profile.archNotes.trim()) {
+      parts.push(`## Architecture Notes & Shared Contract\n${profile.archNotes.trim()}\n`);
+    }
+
+    if (profile.includeTree && projects.length > 0) {
+      const trees = projects
+        .filter(p => p.files.some(f => f.mode !== 'skip'))
+        .map(p => buildAsciiTree(p));
+      if (trees.length > 0) {
+        parts.push('## Workspace Tree\n```text\n' + trees.join('\n\n') + '\n```\n');
+      }
+    }
+
+    for (const p of projects) {
+      const activeFiles = p.files.filter(f => f.mode !== 'skip');
+      if (!activeFiles.length) continue;
+      parts.push(`## Project: ${p.name}\n`);
+      for (const f of activeFiles) {
+        const ext = getExt(f.path) || 'text';
+        const tag = f.mode === 'skel' ? 'skeleton' : 'full';
+        const body = f.mode === 'skel' ? f.skelContent : f.content;
+        parts.push(`### \`${p.name}/${f.path}\` (${tag})\n\`\`\`${ext}\n${body}\n\`\`\`\n`);
+      }
+    }
+
+    return parts.join('\n');
+  }
+
+  function persistFileMode(projName, filePath, mode) {
+    const profile = getProfile();
+    profile.pathModes = profile.pathModes || {};
+    profile.pathModes[`${projName}/${filePath}`] = mode;
+    saveStore();
+  }
+
+  function renderProfileControls() {
+    const sel = $('profileSelect');
+    sel.innerHTML = Object.keys(store.profiles)
+      .map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+      .join('');
+    sel.value = store.activeProfile;
+
+    const p = getProfile();
+    $('archNotes').value = p.archNotes || '';
+    $('ignorePatterns').value = p.ignorePatterns ?? DEFAULT_IGNORES;
+    $('budgetSelect').value = String(p.budget || 32000);
+    $('chkTree').checked = p.includeTree !== false;
+    $('chkCompactCss').checked = p.compactCss !== false;
+    $('chkAiHint').checked = p.includeAiHint !== false;
+  }
+
+  function renderTree() {
+    const wrap = $('treeScroll');
+    const q = $('searchInput').value.trim().toLowerCase();
+
+    if (!projects.length) {
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <div style="font-weight:700;color:var(--text);margin-bottom:4px;">Start in 3 Quick Steps</div>
+          <div class="empty-steps">
+            <div class="empty-step"><span class="step-num">1</span><span>Drop one or more project <b>folders</b> or <b>.zip</b> archives above.</span></div>
+            <div class="empty-step"><span class="step-num">2</span><span>Set files to <b>F</b> (Full), <b>S</b> (Skeleton), or <b>×</b> (Skip) to fit your token budget.</span></div>
+            <div class="empty-step"><span class="step-num">3</span><span>Click <b>Copy Markdown</b> or <b>Download .md</b> — paste AI replies in <b>AI Request</b> for 1-click Full follow-ups.</span></div>
+          </div>
+          <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-active" data-open-guide="1">? Quick Guide</button>
+            <button class="btn btn-sm" data-run-demo="1">Load 2-Project Demo</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    wrap.innerHTML = projects.map(p => {
+      const visibleFiles = p.files.filter(f => !q || f.path.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+      const activeCount = p.files.filter(f => f.mode !== 'skip').length;
+      const projTokens = p.files.reduce((sum, f) => sum + (f.mode === 'full' ? f.fullTokens : f.mode === 'skel' ? f.skelTokens : 0), 0);
+
+      const rowsHtml = visibleFiles.map(f => {
+        const tok = f.mode === 'full' ? f.fullTokens : f.mode === 'skel' ? f.skelTokens : 0;
+        const isSel = f.id === selectedFileId;
+        const binTag = f.isBinary ? ' [bin]' : '';
+        return `
+          <div class="file-row mode-${f.mode}${isSel ? ' selected' : ''}" data-file-id="${f.id}">
+            <span class="file-path" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}${binTag}</span>
+            <span class="file-meta">${f.mode === 'skip' ? formatBytes(f.size) : tok + 't'}</span>
+            <div class="mode-pill" data-stop="1">
+              <button class="mode-btn${f.mode === 'full' ? ' on-full' : ''}" data-set-mode="full" data-pid="${p.id}" data-fid="${f.id}" ${f.isBinary ? 'disabled' : ''}>F</button>
+              <button class="mode-btn${f.mode === 'skel' ? ' on-skel' : ''}" data-set-mode="skel" data-pid="${p.id}" data-fid="${f.id}" ${f.isBinary ? 'disabled' : ''}>S</button>
+              <button class="mode-btn${f.mode === 'skip' ? ' on-skip' : ''}" data-set-mode="skip" data-pid="${p.id}" data-fid="${f.id}">×</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="proj-group${p.collapsed ? ' collapsed' : ''}" data-proj-id="${p.id}">
+          <div class="proj-header" data-toggle-proj="${p.id}">
+            <div class="proj-title-wrap">
+              <span style="color:var(--text-dim);font-size:11px;">${p.collapsed ? '▸' : '▾'}</span>
+              <span class="proj-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+              <span class="proj-badge">${activeCount}/${p.files.length} • ${projTokens.toLocaleString()}t</span>
+            </div>
+            <div class="proj-actions" data-stop="1">
+              <button class="btn btn-sm" data-proj-bulk="full" data-pid="${p.id}" title="Set project to Full">F</button>
+              <button class="btn btn-sm" data-proj-bulk="skel" data-pid="${p.id}" title="Set project to Skeleton">S</button>
+              <button class="btn btn-sm btn-danger" data-remove-proj="${p.id}" title="Remove project">×</button>
+            </div>
+          </div>
+          <div class="proj-files">${rowsHtml || '<div style="padding:8px 10px;color:var(--text-dim);font-size:11.5px;">No matching files</div>'}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderOutputAndStats() {
+    const profile = getProfile();
+    const md = generateMarkdown();
+    lastOutputText = md;
+    $('outputArea').value = md;
+
+    let totalFiles = 0;
+    let includedFiles = 0;
+    let rawFullTokens = 0;
+    const includedList = [];
+
+    for (const p of projects) {
+      for (const f of p.files) {
+        totalFiles++;
+        if (f.mode !== 'skip') {
+          includedFiles++;
+          rawFullTokens += f.fullTokens;
+          const t = f.mode === 'full' ? f.fullTokens : f.skelTokens;
+          includedList.push({ label: `${p.name}/${f.path}`, mode: f.mode, tokens: t, fileId: f.id });
+        }
+      }
+    }
+
+    const outTokens = estimateTokens(md);
+    const budget = Number(profile.budget) || 32000;
+    const pct = Math.min(100, (outTokens / budget) * 100);
+    const saved = Math.max(0, rawFullTokens - outTokens);
+
+    $('statTokens').textContent = outTokens.toLocaleString();
+    $('statIncluded').textContent = includedFiles;
+    $('statTotal').textContent = totalFiles;
+    $('statSaved').textContent = saved > 50 ? `(-${saved.toLocaleString()}t saved)` : '';
+    $('outputMeta').textContent = `${md.length.toLocaleString()} chars • ${md.split('\n').length.toLocaleString()} lines`;
+
+    const fill = $('budgetFill');
+    fill.style.width = pct.toFixed(1) + '%';
+    fill.style.background = pct > 95 ? 'var(--danger)' : pct > 75 ? 'var(--skel)' : 'var(--accent)';
+
+    includedList.sort((a, b) => b.tokens - a.tokens);
+    const maxTok = includedList[0]?.tokens || 1;
+    $('breakdownScroll').innerHTML = includedList.length
+      ? includedList.map(item => `
+          <div class="bd-row" data-inspect-id="${item.fileId}" style="cursor:pointer;">
+            <span class="bd-path" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span>
+            <span style="font-size:11px;font-weight:600;color:${item.mode === 'skel' ? 'var(--skel)' : 'var(--full)'};text-transform:uppercase;">${item.mode}</span>
+            <div class="bd-bar-bg"><div class="bd-bar" style="width:${Math.max(2, (item.tokens / maxTok) * 100).toFixed(1)}%"></div></div>
+            <span style="text-align:right;font-family:var(--mono);font-size:11.5px;">${item.tokens.toLocaleString()} t</span>
+          </div>
+        `).join('')
+      : '<div class="empty-state">No included files to analyze.</div>';
+
+    renderInspector();
+  }
+
+  function renderInspector() {
+    let found = null;
+    let foundProj = null;
+    for (const p of projects) {
+      const f = p.files.find(x => x.id === selectedFileId);
+      if (f) { found = f; foundProj = p; break; }
+    }
+    if (!found) {
+      $('inspFullTitle').textContent = 'Full Content';
+      $('inspFullMeta').textContent = '';
+      $('inspSkelTitle').textContent = 'Skeleton Output';
+      $('inspSkelMeta').textContent = '';
+      $('inspFullCode').textContent = 'Click any file on the left to inspect Full vs Skeleton output.';
+      $('inspSkelCode').textContent = 'Skeleton mode extracts imports, exports, schema object keys, factory return APIs, and cross-module hooks.';
+      return;
+    }
+
+    $('inspFullTitle').textContent = `${foundProj.name}/${found.path} (Full)`;
+    $('inspFullMeta').textContent = found.isBinary ? 'Binary' : `${found.fullTokens.toLocaleString()} tok • ${formatBytes(found.size)}`;
+    $('inspSkelTitle').textContent = `Skeleton Preview`;
+    const reduction = found.fullTokens > 0 ? Math.round((1 - found.skelTokens / found.fullTokens) * 100) : 0;
+    $('inspSkelMeta').textContent = found.isBinary ? 'Skipped' : `${found.skelTokens.toLocaleString()} tok (${reduction}% smaller)`;
+    $('inspFullCode').textContent = found.isBinary ? '[Binary file — automatically skipped]' : found.content;
+    $('inspSkelCode').textContent = found.isBinary ? '[Binary file — automatically skipped]' : found.skelContent;
+  }
+
+
+  // --- Closed-Loop AI File Request Parser & Focus Pack Engine ---
+  let reqItems = [];      // [{ uid, projName, file, startLine, endLine, checked, ambiguous }]
+  let reqUnmatched = [];  // [rawPathStr]
+  let lastFocusMd = '';
+
+  function sliceFileLines(content, startLine, endLine) {
+    const all = content.split(/\r?\n/);
+    if (!startLine) return { text: content, totalLines: all.length, sliced: false };
+    const s = Math.max(1, Math.min(all.length, startLine));
+    const e = endLine ? Math.max(s, Math.min(all.length, endLine)) : all.length;
+    const sliced = all.slice(s - 1, e).map((line, idx) => `${String(s + idx).padStart(4, ' ')} | ${line}`).join('\n');
+    return { text: sliced, totalLines: all.length, s, e, sliced: true };
+  }
+
+  function cleanCandidateToken(rawToken) {
+    let s = String(rawToken || '').trim();
+    if (!s) return null;
+    // Strip bullets, list numbers, quotes, backticks, markdown bold/parens
+    s = s.replace(/^[-*•>+]+\s*/, '').replace(/^\d+\.\s+/, '');
+    s = s.replace(/^["'`(<[\s]+/, '').replace(/["'`>)\],;.\s]+$/, '');
+    // Strip trailing "(full)" / "(skeleton)" / "[skeleton]" tags
+    s = s.replace(/\s*[\(\[]\s*(?:full|skeleton|skel|skip)\s*[\)\]]\s*$/i, '').trim();
+    s = s.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!s || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('#')) return null;
+
+    let startLine = null;
+    let endLine = null;
+
+    // Match :120-240 or :120..240 or :120 or #L120-L240
+    const rangeM = s.match(/(?::|#L?)(\d+)(?:\s*(?:-|–|\.\.)\s*L?(\d+))?$/i);
+    if (rangeM) {
+      startLine = Number(rangeM[1]);
+      endLine = rangeM[2] ? Number(rangeM[2]) : startLine;
+      s = s.slice(0, rangeM.index).trim();
+    }
+
+    if (!s || s.length > 260) return null;
+    if (!/[./]/.test(s)) return null;
+    return { path: s, startLine, endLine };
+  }
+
+  function resolveCandidateFiles(cleanPath) {
+    const target = cleanPath.toLowerCase();
+    const all = [];
+    for (const p of projects) {
+      for (const f of p.files) {
+        if (f.isBinary) continue;
+        all.push({ proj: p, file: f, fullLower: `${p.name}/${f.path}`.toLowerCase(), relLower: f.path.toLowerCase() });
+      }
+    }
+
+    // 1. Exact full path match (proj/path)
+    const exactFull = all.filter(x => x.fullLower === target);
+    if (exactFull.length > 0) return exactFull.map(x => ({ ...x, ambiguous: false }));
+
+    // 2. Exact relative path match (path)
+    const exactRel = all.filter(x => x.relLower === target);
+    if (exactRel.length > 0) {
+      return exactRel.map(x => ({ ...x, ambiguous: exactRel.length > 1 }));
+    }
+
+    // 3. Suffix path match (e.g., "src/store.js" or "store.js")
+    const suffix = all.filter(x => x.fullLower.endsWith('/' + target) || x.relLower.endsWith('/' + target));
+    if (suffix.length > 0) {
+      return suffix.map(x => ({ ...x, ambiguous: suffix.length > 1 }));
+    }
+
+    return [];
+  }
+
+  function parseAiRequestText(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) {
+      reqItems = [];
+      reqUnmatched = [];
+      renderRequestPanel();
+      return;
+    }
+
+    // 1. Prefer explicit ```contextstitch-request ... ``` fenced blocks
+    const fencedBlocks = [];
+    const fenceRe = /```(?:contextstitch-request|cs-request|files)\s*\r?\n([\s\S]*?)```/gi;
+    let m;
+    while ((m = fenceRe.exec(text)) !== null) {
+      fencedBlocks.push(m[1]);
+    }
+
+    const candidates = [];
+    const strictMode = fencedBlocks.length > 0;
+
+    if (strictMode) {
+      for (const blk of fencedBlocks) {
+        for (const line of blk.split(/\r?\n/)) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) continue;
+          const parsed = cleanCandidateToken(trimmed);
+          if (parsed) candidates.push(parsed);
+        }
+      }
+    } else {
+      // Fallback: extract backticked spans AND line/path tokens from arbitrary AI prose
+      const seenRaw = new Set();
+      const pushIfValid = (tok) => {
+        const parsed = cleanCandidateToken(tok);
+        if (!parsed) return;
+        const k = `${parsed.path.toLowerCase()}:${parsed.startLine || ''}-${parsed.endLine || ''}`;
+        if (!seenRaw.has(k)) {
+          seenRaw.add(k);
+          candidates.push(parsed);
+        }
+      };
+
+      const btRe = /`([^`\r\n]{2,220})`/g;
+      while ((m = btRe.exec(text)) !== null) {
+        pushIfValid(m[1]);
+      }
+
+      for (const line of text.split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith('```')) continue;
+        const whole = cleanCandidateToken(t);
+        if (whole && !/\s/.test(whole.path)) {
+          pushIfValid(t);
+          continue;
+        }
+        const tokRe = /(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,8}(?:(?::|#L?)\d+(?:(?:-|–|\.\.)L?\d+)?)?|\b[A-Za-z0-9_-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|c|h|cpp|cc|cxx|hpp|hh|hxx|java|cs|go|rs|kt|swift|php|rb|vue|svelte|css|scss|html|json|md|txt|bat|sh|sql|yaml|yml|toml|xml)\b(?:(?::|#L?)\d+(?:(?:-|–|\.\.)L?\d+)?)?/gi;
+        while ((m = tokRe.exec(t)) !== null) {
+          pushIfValid(m[0]);
+        }
+      }
+    }
+
+    const matchedMap = new Map();
+    const unmatchedSet = new Set();
+
+    for (const cand of candidates) {
+      const hits = resolveCandidateFiles(cand.path);
+      if (hits.length === 0) {
+        if (strictMode || cand.path.includes('/')) {
+          unmatchedSet.add(cand.path + (cand.startLine ? `:${cand.startLine}-${cand.endLine}` : ''));
+        }
+        continue;
+      }
+      for (const hit of hits) {
+        const key = `${hit.file.id}:${cand.startLine || 'all'}-${cand.endLine || 'all'}`;
+        if (matchedMap.has(`${hit.file.id}:all-all`)) continue;
+        if (!cand.startLine) {
+          for (const k of [...matchedMap.keys()]) {
+            if (k.startsWith(hit.file.id + ':')) matchedMap.delete(k);
+          }
+        }
+        if (!matchedMap.has(key)) {
+          matchedMap.set(key, {
+            uid: key,
+            projName: hit.proj.name,
+            file: hit.file,
+            startLine: cand.startLine,
+            endLine: cand.endLine,
+            checked: true,
+            ambiguous: hit.ambiguous,
+          });
+        }
+      }
+    }
+
+    reqItems = [...matchedMap.values()];
+    reqUnmatched = [...unmatchedSet];
+    renderRequestPanel();
+  }
+
+  function generateFocusedMarkdown() {
+    const active = reqItems.filter(it => it.checked);
+    if (!active.length) return '';
+
+    const parts = [];
+    parts.push(`# Focused Full Context (${store.activeProfile})`);
+    parts.push(`> Generated locally with ContextStitch v1.3.0 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
+
+    for (const it of active) {
+      const ext = getExt(it.file.path) || 'text';
+      const sliced = sliceFileLines(it.file.content, it.startLine, it.endLine);
+      const label = sliced.sliced
+        ? `full lines ${sliced.s}–${sliced.e} of ${sliced.totalLines}`
+        : `full • ${sliced.totalLines} lines`;
+      parts.push(`### \`${it.projName}/${it.file.path}\` (${label})\n\`\`\`${ext}\n${sliced.text}\n\`\`\`\n`);
+    }
+    return parts.join('\n');
+  }
+
+  function downloadRawFile(item) {
+    const sliced = sliceFileLines(item.file.content, item.startLine, item.endLine);
+    const body = sliced.sliced ? item.file.content.split(/\r?\n/).slice(sliced.s - 1, sliced.e).join('\n') : item.file.content;
+    const baseName = item.file.path.split('/').pop() || 'file.txt';
+    const dlName = sliced.sliced
+      ? baseName.replace(/(\.[^.]+)?$/, `_L${sliced.s}-${sliced.e}$1`)
+      : baseName;
+    const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = dlName;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function renderRequestPanel() {
+    const listEl = $('reqMatchesList');
+    const unmatchedBox = $('reqUnmatchedBox');
+    const unmatchedBadge = $('reqUnmatchedBadge');
+    const tabBadge = $('reqTabBadge');
+    const active = reqItems.filter(it => it.checked);
+
+    lastFocusMd = generateFocusedMarkdown();
+    const tok = estimateTokens(lastFocusMd);
+
+    $('reqMatchCount').textContent = `${active.length}/${reqItems.length}`;
+    $('reqTokens').textContent = tok.toLocaleString();
+    $('reqPreviewArea').value = lastFocusMd;
+    $('reqPreviewMeta').textContent = lastFocusMd
+      ? `${lastFocusMd.length.toLocaleString()} chars • ${lastFocusMd.split('\n').length.toLocaleString()} lines`
+      : '';
+
+    const hasActive = active.length > 0;
+    $('btnReqCopyMd').disabled = !hasActive;
+    $('btnReqDownloadMd').disabled = !hasActive;
+    $('btnReqDownloadRaw').disabled = !hasActive;
+    $('btnReqPromote').disabled = !hasActive;
+
+    if (reqItems.length > 0) {
+      tabBadge.textContent = String(active.length);
+      tabBadge.style.display = 'inline-flex';
+    } else {
+      tabBadge.style.display = 'none';
+    }
+
+    if (reqItems.length === 0) {
+      const hasInput = Boolean($('reqInput').value.trim());
+      listEl.innerHTML = `<div class="empty-state" style="padding:18px 10px;">${
+        hasInput
+          ? 'No loaded files matched the pasted text. Make sure the project folders/ZIPs are loaded on the left.'
+          : 'Paste an AI reply or <code>contextstitch-request</code> block above to match loaded files.'
+      }</div>`;
+    } else {
+      listEl.innerHTML = reqItems.map((it, idx) => {
+        const sliced = sliceFileLines(it.file.content, it.startLine, it.endLine);
+        const itemTok = estimateTokens(sliced.text);
+        const rangeTag = sliced.sliced
+          ? `<span class="req-tag range">L${sliced.s}-${sliced.e}</span>`
+          : `<span class="req-tag">FULL</span>`;
+        const ambTag = it.ambiguous ? `<span class="req-tag warn" title="Filename matched multiple projects">multi</span>` : '';
+        return `
+          <div class="req-item${it.checked ? '' : ' unchecked'}">
+            <input type="checkbox" data-req-toggle="${idx}" ${it.checked ? 'checked' : ''} style="cursor:pointer;" />
+            <span class="req-item-path" title="${escapeHtml(it.projName + '/' + it.file.path)}">${escapeHtml(it.projName + '/' + it.file.path)}</span>
+            ${ambTag}
+            ${rangeTag}
+            <span class="file-meta">${itemTok}t</span>
+            <button class="btn btn-sm" data-req-raw="${idx}" title="Download this raw file" style="padding:2px 6px;font-size:10.5px;">↓</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    if (reqUnmatched.length > 0) {
+      unmatchedBadge.textContent = `${reqUnmatched.length} not found`;
+      unmatchedBadge.style.display = 'inline';
+      unmatchedBox.style.display = 'block';
+      unmatchedBox.textContent = `Not found in workspace: ${reqUnmatched.join(', ')}`;
+    } else {
+      unmatchedBadge.style.display = 'none';
+      unmatchedBox.style.display = 'none';
+    }
+  }
+
+  function renderAll() {
+    renderTree();
+    renderOutputAndStats();
+    if ($('reqInput')?.value.trim()) {
+      parseAiRequestText($('reqInput').value);
+    } else if (reqItems.length > 0 || reqUnmatched.length > 0) {
+      reqItems = [];
+      reqUnmatched = [];
+      renderRequestPanel();
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function loadDemoWorkspace() {
+    const enc = new TextEncoder();
+    const mk = (path, txt) => ({ path, size: txt.length, bytes: enc.encode(txt) });
+    addProjectFromRawEntries('web-client', 'demo', [
+      mk('package.json', JSON.stringify({ name: 'web-client', version: '1.2.0', type: 'module', scripts: { dev: 'vite', build: 'vite build' } }, null, 2)),
+      mk('src/constants.js', `export const APP_KEY = 'demo_web_client';\nexport const DEFAULT_CONFIG = {\n  apiBaseUrl: 'http://127.0.0.1:8000',\n  theme: 'dark',\n  autoSync: true,\n  retryLimit: 3,\n};\nexport const SUPPORTED_MODES = [\n  'compact',\n  'comfortable',\n  'focus',\n];`),
+      mk('src/store.js', `import { APP_KEY, DEFAULT_CONFIG } from './constants.js';\n\nexport function createAppStore({ onChange }) {\n  let state = { ...DEFAULT_CONFIG, syncedAt: 0 };\n  function getState() {\n    return { ...state };\n  }\n  function update(patch) {\n    state = { ...state, ...patch, syncedAt: Date.now() };\n    localStorage.setItem(APP_KEY, JSON.stringify(state));\n    window.dispatchEvent(new CustomEvent('app:state-changed', { detail: state }));\n    onChange?.(state);\n  }\n  function reset() {\n    update(DEFAULT_CONFIG);\n  }\n  return {\n    getState,\n    update,\n    reset,\n  };\n}`),
+      mk('src/styles.css', `#app-shell {\n  --app-accent: #58d5b8;\n  --app-bg: #0d1117;\n  display: grid;\n}\n#app-sidebar { width: 280px; }\n.nav-btn:hover { opacity: 0.9; }\n@keyframes app-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}`)
+    ]);
+    addProjectFromRawEntries('api-server', 'demo', [
+      mk('server.py', `from fastapi import FastAPI, Request\n\napp = FastAPI(title="Demo API")\n\n@app.get("/api/health")\nasync def health_check():\n    return {"ok": True}\n\n@app.post("/api/sync")\nasync def sync_workspace(\n    request: Request,\n    dry_run: bool = False,\n) -> dict:\n    payload = await request.json()\n    return {"synced": not dry_run, "keys": list(payload.keys())}\n`)
+    ]);
+  }
+  // Wire up events
+  $('btnAddFolder').addEventListener('click', () => $('folderInput').click());
+  $('btnAddZip').addEventListener('click', () => $('fileInput').click());
+  $('folderInput').addEventListener('change', (e) => { handleFileListInput(e.target.files, true); e.target.value = ''; });
+  $('fileInput').addEventListener('change', (e) => { handleFileListInput(e.target.files, false); e.target.value = ''; });
+
+  $('btnLoadDemo').addEventListener('click', loadDemoWorkspace);
+  $('btnClearAll').addEventListener('click', () => {
+    projects = [];
+    selectedFileId = null;
+    renderAll();
+    showToast('Workspace cleared');
+  });
+
+  $('btnToggleDrawer').addEventListener('click', () => {
+    const open = $('drawer').classList.toggle('open');
+    $('btnToggleDrawer').classList.toggle('btn-active', open);
+  });
+
+  $('archNotes').addEventListener('input', (e) => {
+    getProfile().archNotes = e.target.value;
+    saveStore();
+    renderOutputAndStats();
+  });
+
+  $('ignorePatterns').addEventListener('input', (e) => {
+    getProfile().ignorePatterns = e.target.value;
+    saveStore();
+  });
+
+  $('btnReapplyRules').addEventListener('click', () => {
+    applyActiveProfileToProjects({ respectPathModes: false });
+    renderAll();
+    showToast('Ignore rules re-applied');
+  });
+
+  $('budgetSelect').addEventListener('change', (e) => {
+    getProfile().budget = Number(e.target.value) || 32000;
+    saveStore();
+    renderOutputAndStats();
+  });
+
+  $('chkTree').addEventListener('change', (e) => {
+    getProfile().includeTree = e.target.checked;
+    saveStore();
+    renderOutputAndStats();
+  });
+
+  $('chkCompactCss').addEventListener('change', (e) => {
+    getProfile().compactCss = e.target.checked;
+    saveStore();
+    rebuildAllSkeletons();
+    renderAll();
+    showToast(e.target.checked ? 'Compact CSS enabled' : 'Full CSS selectors enabled');
+  });
+
+  $('searchInput').addEventListener('input', renderTree);
+
+  // Profiles
+  $('profileSelect').addEventListener('change', (e) => {
+    store.activeProfile = e.target.value;
+    saveStore();
+    renderProfileControls();
+    rebuildAllSkeletons();
+    applyActiveProfileToProjects({ respectPathModes: true });
+    renderAll();
+  });
+
+  $('btnNewProfile').addEventListener('click', () => {
+    const name = prompt('New profile name:');
+    if (!name || !name.trim()) return;
+    const clean = name.trim();
+    if (!store.profiles[clean]) {
+      store.profiles[clean] = {
+        archNotes: '',
+        ignorePatterns: DEFAULT_IGNORES,
+        budget: 32000,
+        includeTree: true,
+        compactCss: true,
+        includeAiHint: true,
+        pathModes: {}
+      };
+    }
+    store.activeProfile = clean;
+    saveStore();
+    renderProfileControls();
+    rebuildAllSkeletons();
+    renderAll();
+    showToast(`Profile "${clean}" active`);
+  });
+
+  $('btnExportProfile').addEventListener('click', () => {
+    const payload = {
+      schema: 'contextstitch-profile-v1',
+      name: store.activeProfile,
+      profile: getProfile()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const slug = store.activeProfile.toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'profile';
+    a.download = `contextstitch-${slug}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('Profile JSON exported');
+  });
+
+  $('btnImportProfile').addEventListener('click', () => $('profileImportInput').click());
+  $('profileImportInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const prof = data.profile || data;
+      const name = (data.name && String(data.name).trim()) || file.name.replace(/\.json$/i, '');
+      store.profiles[name] = {
+        archNotes: String(prof.archNotes || ''),
+        ignorePatterns: typeof prof.ignorePatterns === 'string' ? prof.ignorePatterns : DEFAULT_IGNORES,
+        budget: Number(prof.budget) || 32000,
+        includeTree: prof.includeTree !== false,
+        compactCss: prof.compactCss !== false,
+        includeAiHint: prof.includeAiHint !== false,
+        pathModes: (prof.pathModes && typeof prof.pathModes === 'object') ? prof.pathModes : {}
+      };
+      store.activeProfile = name;
+      saveStore();
+      renderProfileControls();
+      rebuildAllSkeletons();
+      applyActiveProfileToProjects({ respectPathModes: true });
+      renderAll();
+      showToast(`Imported & applied "${name}"`);
+    } catch {
+      showToast('Invalid profile JSON');
+    }
+  });
+
+  // Bulk filters
+  document.querySelectorAll('[data-bulk]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.bulk;
+      for (const p of projects) {
+        for (const f of p.files) {
+          if (f.isBinary) continue;
+          const ext = getExt(f.path);
+          if (action === 'all-full' && f.mode !== 'skip') {
+            f.mode = 'full';
+          } else if (action === 'all-skel' && f.mode !== 'skip') {
+            f.mode = 'skel';
+          } else if (action === 'skel-visual' && f.mode !== 'skip') {
+            if (['css','scss','svg'].includes(ext) || /(^|\/)svg\.js$/i.test(f.path)) {
+              f.mode = 'skel';
+            }
+          } else if (action === 'skel-large' && f.mode !== 'skip') {
+            if (f.size > 15360) f.mode = 'skel';
+          }
+          persistFileMode(p.name, f.path, f.mode);
+        }
+      }
+      renderAll();
+    });
+  });
+
+  // Tree delegation
+  $('treeScroll').addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-guide]')) {
+      openGuide('workflow');
+      return;
+    }
+    if (e.target.closest('[data-run-demo]')) {
+      loadDemoWorkspace();
+      return;
+    }
+    const modeBtn = e.target.closest('[data-set-mode]');
+    if (modeBtn) {
+      e.stopPropagation();
+      const proj = projects.find(p => p.id === modeBtn.dataset.pid);
+      const file = proj?.files.find(f => f.id === modeBtn.dataset.fid);
+      if (file && !file.isBinary) {
+        file.mode = modeBtn.dataset.setMode;
+        persistFileMode(proj.name, file.path, file.mode);
+        renderAll();
+      }
+      return;
+    }
+
+    const projBulk = e.target.closest('[data-proj-bulk]');
+    if (projBulk) {
+      e.stopPropagation();
+      const proj = projects.find(p => p.id === projBulk.dataset.pid);
+      const target = projBulk.dataset.projBulk;
+      if (proj) {
+        for (const f of proj.files) {
+          if (f.isBinary || f.mode === 'skip') continue;
+          f.mode = target;
+          persistFileMode(proj.name, f.path, f.mode);
+        }
+        renderAll();
+      }
+      return;
+    }
+
+    const remBtn = e.target.closest('[data-remove-proj]');
+    if (remBtn) {
+      e.stopPropagation();
+      projects = projects.filter(p => p.id !== remBtn.dataset.removeProj);
+      renderAll();
+      return;
+    }
+
+    const toggleHdr = e.target.closest('[data-toggle-proj]');
+    if (toggleHdr && !e.target.closest('[data-stop]')) {
+      const proj = projects.find(p => p.id === toggleHdr.dataset.toggleProj);
+      if (proj) {
+        proj.collapsed = !proj.collapsed;
+        renderTree();
+      }
+      return;
+    }
+
+    const row = e.target.closest('.file-row');
+    if (row && !e.target.closest('[data-stop]')) {
+      selectedFileId = row.dataset.fileId;
+      renderTree();
+      renderInspector();
+    }
+  });
+
+  // Breakdown click -> jump to inspector
+  $('breakdownScroll').addEventListener('click', (e) => {
+    const row = e.target.closest('[data-inspect-id]');
+    if (!row) return;
+    selectedFileId = row.dataset.inspectId;
+    switchTab('inspector');
+    renderTree();
+    renderInspector();
+  });
+
+  // Tabs
+  function switchTab(name) {
+    activeTab = name;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${name}`));
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+  // Copy & Download
+  $('btnCopy').addEventListener('click', async () => {
+    if (!lastOutputText) return;
+    try {
+      await navigator.clipboard.writeText(lastOutputText);
+      showToast('Copied Markdown to clipboard');
+    } catch {
+      $('outputArea').select();
+      document.execCommand('copy');
+      showToast('Copied Markdown to clipboard');
+    }
+  });
+
+  $('btnDownload').addEventListener('click', () => {
+    const blob = new Blob([lastOutputText], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const slug = store.activeProfile.toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'pack';
+    const ts = formatLocalTimestamp(true);
+    const filename = `context-${slug}-${ts}.md`;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`Downloaded ${filename}`);
+  });
+
+  // Global drag & drop
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    dragDepth++;
+    $('dragOverlay').classList.add('show');
+    $('dropZone').classList.add('drag-over');
+  });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) {
+      $('dragOverlay').classList.remove('show');
+      $('dropZone').classList.remove('drag-over');
+    }
+  });
+  window.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    $('dragOverlay').classList.remove('show');
+    $('dropZone').classList.remove('drag-over');
+    if (e.dataTransfer) {
+      await handleDroppedDataTransfer(e.dataTransfer);
+    }
+  });
+
+
+  $('chkAiHint').addEventListener('change', (e) => {
+    getProfile().includeAiHint = e.target.checked;
+    saveStore();
+    renderOutputAndStats();
+    showToast(e.target.checked ? 'AI File-Request Protocol hint enabled' : 'AI hint hidden');
+  });
+
+  $('reqInput').addEventListener('input', (e) => {
+    parseAiRequestText(e.target.value);
+  });
+
+  $('btnPasteReq').addEventListener('click', async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      $('reqInput').value = txt;
+      parseAiRequestText(txt);
+      showToast('Pasted & parsed AI request');
+    } catch {
+      $('reqInput').focus();
+      showToast('Press Ctrl+V inside the box to paste');
+    }
+  });
+
+  $('btnClearReq').addEventListener('click', () => {
+    $('reqInput').value = '';
+    reqItems = [];
+    reqUnmatched = [];
+    renderRequestPanel();
+  });
+
+  $('reqMatchesList').addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-req-toggle]');
+    if (!cb) return;
+    const idx = Number(cb.dataset.reqToggle);
+    if (reqItems[idx]) {
+      reqItems[idx].checked = cb.checked;
+      renderRequestPanel();
+    }
+  });
+
+  $('reqMatchesList').addEventListener('click', (e) => {
+    const rawBtn = e.target.closest('[data-req-raw]');
+    if (!rawBtn) return;
+    const item = reqItems[Number(rawBtn.dataset.reqRaw)];
+    if (item) {
+      downloadRawFile(item);
+      showToast(`Downloaded ${item.file.path.split('/').pop()}`);
+    }
+  });
+
+  $('btnReqCopyMd').addEventListener('click', async () => {
+    if (!lastFocusMd) return;
+    try {
+      await navigator.clipboard.writeText(lastFocusMd);
+      showToast('Copied Focused Full Markdown');
+    } catch {
+      $('reqPreviewArea').select();
+      document.execCommand('copy');
+      showToast('Copied Focused Full Markdown');
+    }
+  });
+
+  $('btnReqDownloadMd').addEventListener('click', () => {
+    if (!lastFocusMd) return;
+    const blob = new Blob([lastFocusMd], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const slug = store.activeProfile.toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'pack';
+    const filename = `focus-${slug}-${formatLocalTimestamp(true)}.md`;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`Downloaded ${filename}`);
+  });
+
+  $('btnReqDownloadRaw').addEventListener('click', () => {
+    const active = reqItems.filter(it => it.checked);
+    if (!active.length) return;
+    active.forEach((it, idx) => {
+      setTimeout(() => downloadRawFile(it), idx * 140);
+    });
+    showToast(`Downloading ${active.length} raw file(s)...`);
+  });
+
+  $('btnReqPromote').addEventListener('click', () => {
+    const active = reqItems.filter(it => it.checked);
+    if (!active.length) return;
+    for (const it of active) {
+      it.file.mode = 'full';
+      persistFileMode(it.projName, it.file.path, 'full');
+    }
+    renderAll();
+    showToast(`Promoted ${active.length} file(s) to Full in main tree`);
+  });
+
+
+  // Quick Guide Modal
+  function openGuide(tabName = 'workflow') {
+    $('guideBackdrop').classList.add('open');
+    switchGuideTab(tabName);
+  }
+  function closeGuide() {
+    $('guideBackdrop').classList.remove('open');
+  }
+  function switchGuideTab(name) {
+    document.querySelectorAll('.guide-tab').forEach(t => t.classList.toggle('active', t.dataset.gtab === name));
+    document.querySelectorAll('.guide-panel').forEach(p => p.classList.toggle('active', p.id === `gtab-${name}`));
+  }
+
+  $('btnGuide').addEventListener('click', () => openGuide('workflow'));
+  $('btnCloseGuide').addEventListener('click', closeGuide);
+  $('btnGuideDone').addEventListener('click', closeGuide);
+  $('btnGuideDemo').addEventListener('click', () => {
+    loadDemoWorkspace();
+    closeGuide();
+  });
+  $('guideBackdrop').addEventListener('click', (e) => {
+    if (e.target === $('guideBackdrop')) closeGuide();
+  });
+  document.querySelectorAll('.guide-tab').forEach(t => {
+    t.addEventListener('click', () => switchGuideTab(t.dataset.gtab));
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('guideBackdrop').classList.contains('open')) {
+      closeGuide();
+      return;
+    }
+    if (e.key === '?' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+      e.preventDefault();
+      if ($('guideBackdrop').classList.contains('open')) closeGuide();
+      else openGuide('workflow');
+    }
+  });
+
+  // Init
+  renderProfileControls();
+  renderAll();
+})();
+</script>
+</body>
+</html>
