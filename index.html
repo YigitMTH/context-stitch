@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0d1117" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2358d5b8'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23091016'%3ECS%3C/text%3E%3C/svg%3E" />
-<title>ContextStitch v1.6.3 — Multi-Project LLM Context Packer</title>
+<title>ContextStitch v1.6.4 — Multi-Project LLM Context Packer</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -910,7 +910,7 @@
     <div class="brand">
       <div class="brand-logo">CS</div>
       <div>
-        <div class="brand-title">ContextStitch <span class="brand-ver">v1.6.3</span></div>
+        <div class="brand-title">ContextStitch <span class="brand-ver">v1.6.4</span></div>
         <div class="brand-sub">Offline Multi-Project &amp; ZIP Context Packer</div>
       </div>
     </div>
@@ -2520,7 +2520,7 @@ NOTES: append
     return String(name || '')
       .trim()
       .replace(/[-_.\s]+v?\d+(?:\.\d+)*(?:[-_.\s]?(?:bundle|patch|alpha|beta|rc\d*|final|release))?$/i, '')
-      .replace(/[-_.\s]+(?:bundle|patch|copy)$/i, '')
+      .replace(/[-_.\s]+(?:main|master|dev|develop|bundle|patch|copy)$/i, '')
       .toLowerCase();
   }
 
@@ -3372,7 +3372,7 @@ NOTES: append
     const profile = getProfile();
     const parts = [];
     parts.push(`# Context Pack (${store.activeProfile})`);
-    parts.push(`> Generated locally with ContextStitch v1.6.3 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
+    parts.push(`> Generated locally with ContextStitch v1.6.4 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
 
     const hasPartial = projects.some(p => p.files.some(f => !f.isBinary && (f.mode === 'skel' || f.mode === 'skip')));
     if (profile.includeAiHint !== false && projects.length > 0) {
@@ -3800,17 +3800,43 @@ NOTES: append
       }
     }
 
+    // 1. Exact project/path match
     const exactFull = all.filter(x => x.fullLower === target);
     if (exactFull.length > 0) return exactFull.map(x => ({ ...x, ambiguous: false }));
 
+    // 2. Loose project-prefix match (e.g. "my-app-main/src/app.py" -> "my-app/src/app.py")
+    const slashIdx = target.indexOf('/');
+    if (slashIdx > 0) {
+      const projPart = target.slice(0, slashIdx);
+      const relPart = target.slice(slashIdx + 1);
+      const looseProj = findProjectByNameLoose(projPart);
+      if (looseProj && relPart) {
+        const looseHits = all.filter(x => x.proj === looseProj && x.relLower === relPart);
+        if (looseHits.length > 0) return looseHits.map(x => ({ ...x, ambiguous: false }));
+      }
+    }
+
+    // 3. Exact relative path match
     const exactRel = all.filter(x => x.relLower === target);
     if (exactRel.length > 0) {
       return exactRel.map(x => ({ ...x, ambiguous: exactRel.length > 1 }));
     }
 
+    // 4. Suffix match
     const suffix = all.filter(x => x.fullLower.endsWith('/' + target) || x.relLower.endsWith('/' + target));
     if (suffix.length > 0) {
       return suffix.map(x => ({ ...x, ambiguous: suffix.length > 1 }));
+    }
+
+    // 5. Fallback: strip unrecognized leading root folder if relative path uniquely matches a loaded file
+    if (slashIdx > 0) {
+      const relAfterRoot = target.slice(slashIdx + 1);
+      if (relAfterRoot) {
+        const strippedHits = all.filter(x => x.relLower === relAfterRoot);
+        if (strippedHits.length === 1) {
+          return strippedHits.map(x => ({ ...x, ambiguous: false }));
+        }
+      }
     }
 
     return [];
@@ -4645,8 +4671,30 @@ NOTES: append
             preview: codeBody,
             data: { projId: proj.id, projName: proj.name, relPath: existing ? existing.path : relPath, content: codeBody, isNew: !existing },
           });
+          return;
         }
       }
+
+      // Honest diagnostic if a FILE: header couldn't match any loaded project
+      seenFileKeys.add(keyLower);
+      const loadedNames = projects.map(p => p.name).join(', ');
+      updates.push({
+        id: nextId(),
+        kind: 'file',
+        checked: false,
+        disabled: true,
+        label: `${fullNorm} (project/file not found)`,
+        badge: 'MISMATCH',
+        badgeClass: 'err',
+        warning: null,
+        error: projects.length === 0
+          ? 'No projects are loaded yet — drop your project folder or .zip on the left first.'
+          : `Could not match "${fullNorm}" to loaded project(s): ${loadedNames}. Check the project name prefix on the FILE: line.`,
+        oldText: '',
+        newText: '',
+        preview: codeBody,
+        data: null,
+      });
     }
 
     // D1. Explicit ```contextstitch-file [optional path] ... ``` (also supports line 1 `FILE: path`)
@@ -5057,7 +5105,7 @@ NOTES: append
 
     const parts = [];
     parts.push(`# Focused Full Context (${store.activeProfile})`);
-    parts.push(`> Generated locally with ContextStitch v1.6.3 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
+    parts.push(`> Generated locally with ContextStitch v1.6.4 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
 
     for (const it of active) {
       const ext = getExt(it.file.path) || 'text';
@@ -5112,9 +5160,17 @@ NOTES: append
         bannerHtml = `<div class="diff-banner err"><b>Patch Mismatch:</b> ${escapeHtml(u.error).replace(/\n/g, '<br/>')}</div>`;
       } else if (u.applied) {
         const hasLive = projects.some(p => p.dirty && p.dirHandle);
-        const exportHint = hasLive
-          ? 'Click <b>Save to Folder</b> above to write changes to disk (or <b>↩ Undo</b> to revert).'
-          : 'Changes are applied in browser memory — click <b>Download Updated .zip</b> above to export (or <b>↩ Undo</b> to revert).';
+        const hasDirty = projects.some(p => p.dirty);
+        let exportHint;
+        if (u.kind === 'notes' || u.kind === 'ignore') {
+          exportHint = 'Saved directly to your browser profile (<code>localStorage</code>) — no folder save needed (use <b>↩ Undo</b> to revert).';
+        } else if (hasLive) {
+          exportHint = 'Click <b>Save to Folder</b> above to write changes to disk (or <b>↩ Undo</b> to revert).';
+        } else if (hasDirty) {
+          exportHint = 'Changes are applied in browser memory — click <b>Download Updated .zip</b> above to export (or <b>↩ Undo</b> to revert).';
+        } else {
+          exportHint = 'Workspace is up to date (use <b>↩ Undo</b> to revert).';
+        }
         bannerHtml = `<div class="diff-banner ok"><b>✓ Applied:</b> ${exportHint}</div>`;
       } else if (u.warning) {
         const warnPrefix = u.autoMatched ? 'Auto-Matched Patch:' : '⚠ Truncation Guard:';
@@ -5184,7 +5240,7 @@ NOTES: append
     const appliedCnt = syncUpdates.filter(u => u.applied).length;
     const patchOk = syncUpdates.filter(u => u.kind === 'patch' && !u.applied && !u.error && u.data?.projId).length;
     const patchPick = syncUpdates.filter(u => u.kind === 'patch' && u.ambiguousCandidates && !u.data?.projId).length;
-    const patchErr = syncUpdates.filter(u => u.kind === 'patch' && u.error).length;
+    const patchErr = syncUpdates.filter(u => u.error).length;
     const fileCnt = syncUpdates.filter(u => u.kind === 'file' && !u.applied).length;
     const opsCnt = syncUpdates.filter(u => !u.applied && ['notes', 'bump', 'rename', 'delete', 'ignore'].includes(u.kind)).length;
     const reqCnt = reqItems.length;

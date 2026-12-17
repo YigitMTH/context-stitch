@@ -9,8 +9,11 @@ No backend, no npm install, no build step—open `index.html` locally or via Git
 Whenever you start a fresh AI chat on a multi-project workspace (extensions, sidecar servers, game engines, shared scripts, etc.), you either waste half the context window dumping raw CSS/boilerplate or spend 10 minutes manually picking files one by one.
 
 ContextStitch fixes the whole loop:
+
 1. Drop multiple project folders or `.zip` archives into one tab (with automatic `.gitignore` filtering, heavy-dir pruning for `.venv`/`.idea`/`node_modules`, live **`↻ Refresh`** from disk, and smart version-aware ZIP replacement).
+
 2. Compress supporting code into **line-numbered skeletons** (`L412:`) using a collapsible folder tree with **`Hide ×`** and a **Preset Lock (`🔒`)** so accidental clicks never break your setup.
+
 3. Use the two-way **AI Sync** tab so the AI can request exact files/line slices, send copy-button-proof `SEARCH / REPLACE` patches, update your **Architecture Notes**, bump versions, or refactor files—then inspect colorized Diffs, click **Apply** (with 1-click **Undo**), and either **Save to Folder** directly or **Download Updated .zip**.
 
 ## How to Use
@@ -36,9 +39,9 @@ ContextStitch fixes the whole loop:
   - **Compact CSS:** Strips visual styling noise and keeps only CSS custom properties (`--vars`), primary `#id` containers, and `@keyframes`.
 - **Two-Way `AI Sync` Tab (Copy-Button-Proof):**
   - **`contextstitch-request`:** Matches exact files or `:start-end` line slices and exports a clean `focus-*.md` bundle or raw files.
-  - **`contextstitch-patch` (`SEARCH / REPLACE`):** Supports `FILE: project/path` inside the block (survives chat apps' Copy Code button) and even auto-matches bare `SEARCH / REPLACE` blocks against loaded files, with mismatch detection.
+  - **`contextstitch-patch` & `contextstitch-file`:** Supports `FILE: project/path` inside the block (survives chat apps' Copy Code button), auto-matches bare `SEARCH / REPLACE` blocks, tolerates GitHub branch-suffixed roots (e.g. `repo-main/src/app.py` → `repo/src/app.py`), and surfaces clear `MISMATCH` diagnostics if a target cannot be resolved.
   - **Diff Preview + Lazy-AI Guard + `↩ Undo`:** Colorized unified diff preview for every patch, file, or notes update, automatic warning (unchecked by default) if a full-file replacement drops 40%+ lines or contains `// ... rest of code` stubs, and 1-click multi-step Undo.
-  - **`contextstitch-notes` & `contextstitch-update`:** Copy-button-proof Architecture Notes updates (`NOTES: replace` / `NOTES: append`, plus a manual **`→ As Notes`** fallback) and `bump:`, `rename:`, `delete:`, and `ignore:` refactor directives.
+  - **`contextstitch-notes` & `contextstitch-update`:** Copy-button-proof Architecture Notes updates (`NOTES: replace` / `NOTES: append`, plus a manual **`→ As Notes`** fallback saved directly to browser `localStorage`) and `bump:`, `rename:`, `delete:`, and `ignore:` refactor directives.
 - **Local Profiles & Shared Notes:** Create, switch, **delete**, lock, import, and export workspace profiles (`localStorage` + JSON) with custom ignore rules, file modes, token budgets, and architecture notes.
 
 ## Privacy
