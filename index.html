@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0d1117" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2358d5b8'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23091016'%3ECS%3C/text%3E%3C/svg%3E" />
-<title>ContextStitch v1.5.0 — Multi-Project LLM Context Packer</title>
+<title>ContextStitch v1.6.3 — Multi-Project LLM Context Packer</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -84,14 +84,19 @@
     transition: background 0.12s, border-color 0.12s, transform 0.06s;
     white-space: nowrap;
   }
-  .btn:hover { background: var(--bg-hover); border-color: var(--border-bright); }
-  .btn:active { transform: translateY(1px); }
+  .btn:not(:disabled):hover { background: var(--bg-hover); border-color: var(--border-bright); }
+  .btn:not(:disabled):active { transform: translateY(1px); }
+  .btn:disabled {
+    opacity: 0.34;
+    cursor: not-allowed;
+    filter: grayscale(0.5);
+  }
   .btn-primary {
     background: var(--accent); color: #081312;
     border-color: var(--accent); font-weight: 600;
   }
-  .btn-primary:hover { background: #6fe3c8; border-color: #6fe3c8; }
-  .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn-primary:not(:disabled):hover { background: #6fe3c8; border-color: #6fe3c8; }
+  .btn-danger:not(:disabled):hover { border-color: var(--danger); color: var(--danger); }
   .btn-sm { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
   .btn-active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
 
@@ -482,6 +487,12 @@
     cursor: pointer; flex-shrink: 0;
   }
   .proj-ver:hover { background: rgba(88, 213, 184, 0.25); }
+  .proj-gi {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 600;
+    color: var(--skip); background: var(--skip-bg);
+    padding: 1px 5px; border-radius: 99px; border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
   .proj-dirty {
     width: 7px; height: 7px; border-radius: 50%;
     background: var(--skel); flex-shrink: 0;
@@ -541,8 +552,10 @@
   .sync-item.has-warn { border-color: rgba(251, 191, 36, 0.45); }
   .sync-item.has-err { border-color: rgba(248, 113, 113, 0.55); }
   .sync-item.active-preview { border-color: var(--accent); background: rgba(88, 213, 184, 0.08); }
-  .btn-save { border-color: rgba(74, 222, 128, 0.45); color: var(--full); background: rgba(74, 222, 128, 0.1); }
-  .btn-save:hover { background: rgba(74, 222, 128, 0.2); border-color: var(--full); }
+  .btn-save { border-color: rgba(74, 222, 128, 0.55); color: var(--full); background: rgba(74, 222, 128, 0.13); font-weight: 600; }
+  .btn-save:not(:disabled):hover { background: rgba(74, 222, 128, 0.24); border-color: var(--full); }
+  .sync-tag.applied { background: rgba(74, 222, 128, 0.18); color: var(--full); border: 1px solid rgba(74, 222, 128, 0.38); }
+  .sync-item.is-applied { border-color: rgba(74, 222, 128, 0.35); opacity: 0.82; }
 
   .diff-view {
     display: none; flex: 1; overflow: auto;
@@ -560,13 +573,33 @@
   .diff-banner.err {
     background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.45); color: #fecaca;
   }
+  .diff-banner.ok {
+    background: rgba(74, 222, 128, 0.11); border: 1px solid rgba(74, 222, 128, 0.42); color: #bbf7d0;
+  }
   .diff-line {
-    padding: 0 12px; white-space: pre;
+    display: flex; align-items: baseline;
+    padding: 0 12px 0 0; white-space: pre;
     color: var(--text-dim);
   }
+  .diff-ln {
+    display: inline-block; width: 42px; padding-right: 8px;
+    text-align: right; color: var(--text-muted);
+    user-select: none; flex-shrink: 0; font-size: 10.5px;
+    opacity: 0.72;
+  }
+  .diff-sign {
+    display: inline-block; width: 16px; text-align: center;
+    user-select: none; flex-shrink: 0; font-weight: 700;
+  }
+  .diff-code { flex: 1; min-width: 0; }
   .diff-line.hunk {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 3px 12px; margin-top: 6px;
     color: var(--accent); background: rgba(88, 213, 184, 0.08);
-    padding-top: 2px; padding-bottom: 2px; margin-top: 4px;
+    font-weight: 600;
+  }
+  .diff-hunk-raw {
+    font-weight: 400; font-size: 10.5px; color: var(--text-muted);
   }
   .diff-line.add {
     background: rgba(74, 222, 128, 0.13); color: #bbf7d0;
@@ -574,6 +607,167 @@
   .diff-line.del {
     background: rgba(248, 113, 113, 0.15); color: #fecaca;
   }
+
+  /* v1.6.0 Self-Explanatory AI Sync UX */
+  .sync-steps-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+    padding: 6px 10px; border-radius: 8px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    font-size: 11.5px; color: var(--text-dim);
+  }
+  .sync-steps-flow {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .sync-step-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; border-radius: 99px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-size: 11px;
+  }
+  .sync-step-pill b { color: var(--accent); }
+  .sync-step-arrow { color: var(--text-muted); font-size: 11px; }
+  .sync-hint-pill {
+    font-size: 10.5px; font-weight: 500; text-transform: none; letter-spacing: 0;
+    color: var(--accent); background: var(--accent-dim);
+    border: 1px solid rgba(88, 213, 184, 0.28);
+    padding: 1px 7px; border-radius: 99px;
+  }
+  .sync-detect-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+    padding: 6px 10px; border-radius: 7px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    font-size: 11.5px; color: var(--text-dim);
+  }
+  .sync-detect-bar.is-diag {
+    background: rgba(251, 191, 36, 0.09);
+    border-color: rgba(251, 191, 36, 0.42);
+    color: #fde68a;
+  }
+  .sync-detect-bar.is-ready-export {
+    background: rgba(74, 222, 128, 0.09);
+    border-color: rgba(74, 222, 128, 0.42);
+    color: #bbf7d0;
+  }
+  .sync-detect-chips {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .detect-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 99px;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+  }
+  .detect-chip.patch { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
+  .detect-chip.file { background: var(--accent-dim); color: var(--accent); }
+  .detect-chip.req { background: var(--full-bg); color: var(--full); }
+  .detect-chip.ops { background: var(--skel-bg); color: var(--skel); }
+  .detect-chip.err { background: var(--danger-bg); color: var(--danger); }
+  .sync-safety-note {
+    font-size: 11px; color: var(--text-muted);
+  }
+  .sync-tag.auto { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.35); }
+  .sync-target-select {
+    background: var(--bg-card); color: var(--text);
+    border: 1px solid rgba(251, 191, 36, 0.55); border-radius: 5px;
+    padding: 2px 6px; font-family: var(--mono); font-size: 10.5px;
+    max-width: 260px; cursor: pointer;
+  }
+
+  /* Adaptive AI Sync layout */
+  .req-wrap.mode-updates-only .req-actions-bar,
+  .req-wrap.mode-updates-only .req-matches { display: none; }
+  .req-wrap.mode-updates-only .req-split { grid-template-columns: 1fr; }
+
+  .req-wrap.mode-empty .req-actions-bar,
+  .req-wrap.mode-empty .req-split { display: none; }
+  .sync-empty-cards {
+    display: none; flex: 1; min-height: 0; overflow-y: auto;
+    grid-template-columns: 1fr 1fr; gap: 10px; align-content: start;
+  }
+  .req-wrap.mode-empty .sync-empty-cards { display: grid; }
+  .sync-empty-card {
+    padding: 13px 14px; border-radius: 9px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .sync-empty-card-title {
+    font-weight: 700; font-size: 12.5px; color: var(--text);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .sync-empty-card p {
+    margin: 0; font-size: 12px; color: var(--text-dim); line-height: 1.48;
+  }
+  .sync-empty-code {
+    margin: 2px 0 0; padding: 7px 9px; border-radius: 6px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; line-height: 1.42;
+    color: #c9d7e6; white-space: pre; overflow-x: auto;
+  }
+  @media (max-width: 920px) {
+    .sync-empty-cards { grid-template-columns: 1fr; }
+  }
+
+
+  /* v1.6.3 Collapsible Folder Tree, Hide Skipped & Preset Lock */
+  .btn-locked {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: var(--skel-bg);
+    color: var(--skel);
+    font-weight: 600;
+  }
+  .btn-locked:not(:disabled):hover {
+    background: rgba(251, 191, 36, 0.24);
+    border-color: var(--skel);
+  }
+  .left-pane.modes-locked [data-bulk],
+  .left-pane.modes-locked [data-proj-bulk],
+  .left-pane.modes-locked [data-dir-bulk],
+  .left-pane.modes-locked .mode-pill {
+    opacity: 0.45;
+  }
+  .left-pane.modes-locked .mode-btn {
+    cursor: not-allowed;
+  }
+
+  .dir-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(44, 54, 69, 0.4);
+    cursor: pointer; user-select: none;
+    transition: background 0.1s;
+  }
+  .dir-row:hover { background: var(--bg-hover); }
+  .dir-row.dir-all-skip { opacity: 0.55; }
+  .dir-title-wrap {
+    display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1;
+  }
+  .dir-caret { color: var(--text-dim); font-size: 10px; width: 10px; text-align: center; flex-shrink: 0; }
+  .dir-name {
+    font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: #9ecbff;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .dir-count {
+    font-family: var(--mono); font-size: 10px; color: var(--text-muted); flex-shrink: 0;
+  }
+  .dir-actions {
+    display: inline-flex; gap: 2px; flex-shrink: 0;
+  }
+  .dir-act-btn {
+    border: 1px solid var(--border); background: var(--bg); color: var(--text-muted);
+    padding: 1px 5px; font-size: 9.5px; font-weight: 600; border-radius: 4px; cursor: pointer;
+  }
+  .dir-act-btn:hover { color: var(--text); border-color: var(--border-bright); }
+
+  .skipped-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 10px; font-size: 11px; color: var(--text-muted);
+    background: rgba(148, 163, 184, 0.05);
+    border-top: 1px dashed rgba(44, 54, 69, 0.7);
+    cursor: pointer; user-select: none;
+  }
+  .skipped-footer:hover { color: var(--text); background: rgba(148, 163, 184, 0.1); }
 
   /* Empty State Quick Steps */
   .empty-steps {
@@ -716,13 +910,14 @@
     <div class="brand">
       <div class="brand-logo">CS</div>
       <div>
-        <div class="brand-title">ContextStitch <span class="brand-ver">v1.5.0</span></div>
+        <div class="brand-title">ContextStitch <span class="brand-ver">v1.6.3</span></div>
         <div class="brand-sub">Offline Multi-Project &amp; ZIP Context Packer</div>
       </div>
     </div>
 
     <div class="toolbar">
       <select id="profileSelect" class="input" title="Active Profile"></select>
+      <button id="btnLockProfile" class="btn btn-sm" title="Lock/unlock file modes (F/S/×) to prevent accidental edits">🔓</button>
       <button id="btnNewProfile" class="btn btn-sm" title="Create new profile">+ Profile</button>
       <button id="btnDeleteProfile" class="btn btn-sm btn-danger" title="Delete active profile">− Profile</button>
       <button id="btnImportProfile" class="btn btn-sm" title="Import profile JSON">Import JSON</button>
@@ -749,8 +944,11 @@
     </div>
     <div class="drawer-box">
       <div class="drawer-label">
-        <span>Auto-Skip Patterns (one per line, substring or *.ext)</span>
-        <button id="btnReapplyRules" class="btn btn-sm">Re-apply Rules</button>
+        <span>Auto-Skip Patterns (*.ext, *.dir/, dir/, substring, !negate)</span>
+        <div style="display:flex;gap:5px;">
+          <button id="btnResetIgnoreDefaults" class="btn btn-sm" title="Replace patterns with latest default ignore rules (includes Python/JS build artifacts)">Reset Defaults</button>
+          <button id="btnReapplyRules" class="btn btn-sm">Re-apply Rules</button>
+        </div>
       </div>
       <textarea id="ignorePatterns" class="input"></textarea>
     </div>
@@ -778,7 +976,7 @@
           <label class="chk-label" title="CSS skeleton keeps only CSS variables (--var), container #ids, and @keyframes">
             <input id="chkCompactCss" type="checkbox" checked /> Compact CSS
           </label>
-          <label class="chk-label" title="Prepend a compact AI File-Request Protocol hint so any AI can ask for exact full files in a pasteable block">
+          <label class="chk-label" title="Prepend a compact AI Sync Protocol hint so any AI can request full files or emit copy-button-proof patches">
             <input id="chkAiHint" type="checkbox" checked /> AI Hint
           </label>
         </div>
@@ -787,6 +985,12 @@
           <button class="btn btn-sm" data-bulk="all-skel">All Skel</button>
           <button class="btn btn-sm" data-bulk="skel-visual">Skel CSS/SVG</button>
           <button class="btn btn-sm" data-bulk="skel-large">Skel &gt;15KB</button>
+          <label class="chk-label" style="margin-left:auto;" title="Hide skipped (×) files from the sidebar tree (searching still finds them)">
+            <input id="chkHideSkipped" type="checkbox" checked /> Hide ×
+          </label>
+          <label class="chk-label" title="Automatically apply each project's .gitignore rules (manual F/S/× overrides still win)">
+            <input id="chkGitignore" type="checkbox" checked /> .gitignore
+          </label>
         </div>
       </div>
 
@@ -796,7 +1000,7 @@
           <div class="empty-steps">
             <div class="empty-step"><span class="step-num">1</span><span>Drop one or more project <b>folders</b> or <b>.zip</b> archives above.</span></div>
             <div class="empty-step"><span class="step-num">2</span><span>Set files to <b>F</b> (Full), <b>S</b> (Skeleton), or <b>×</b> (Skip) to fit your token budget.</span></div>
-            <div class="empty-step"><span class="step-num">3</span><span>Click <b>Copy Markdown</b> or <b>Download .md</b> — paste AI replies in <b>AI Request</b> for 1-click Full follow-ups.</span></div>
+            <div class="empty-step"><span class="step-num">3</span><span>Click <b>Copy Markdown</b> or <b>Download .md</b> — paste AI replies or code blocks in <b>AI Sync</b> to fetch Full files or apply patches.</span></div>
           </div>
           <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm btn-active" data-open-guide="1">? Quick Guide</button>
@@ -869,19 +1073,39 @@
       </div>
 
       <div id="tab-request" class="tab-panel">
-        <div class="req-wrap">
+        <div id="reqWrap" class="req-wrap mode-empty">
+          <div class="sync-steps-bar">
+            <div class="sync-steps-flow">
+              <span class="sync-step-pill"><b>1</b> Send Markdown Pack to AI</span>
+              <span class="sync-step-arrow">→</span>
+              <span class="sync-step-pill"><b>2</b> Copy full AI reply <i>or</i> click Copy Code</span>
+              <span class="sync-step-arrow">→</span>
+              <span class="sync-step-pill"><b>3</b> Paste below to inspect Diff &amp; Apply</span>
+            </div>
+            <button id="btnSyncOpenGuide" class="btn btn-xs" title="See protocol examples">? Sync Guide</button>
+          </div>
+
           <div class="req-input-box">
             <div class="req-input-head">
-              <span class="req-label">Paste AI Reply (<code>contextstitch-request</code>, <code>contextstitch-notes</code>, <code>contextstitch-update</code> / files)</span>
+              <span class="req-label" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                <span>Paste AI Reply or Code Block</span>
+                <span class="sync-hint-pill">Works with full message or single Copy Code</span>
+              </span>
               <div style="display:flex;gap:6px;">
-                <button id="btnPasteReq" class="btn btn-sm" title="Paste from clipboard">Paste Clipboard</button>
+                <button id="btnUseAsNotes" class="btn btn-sm" style="display:none;" title="Treat pasted text as an Architecture Notes update (shows Diff before Apply)">→ As Notes</button>
+                <button id="btnPasteReq" class="btn btn-sm btn-active" title="Paste AI reply or code block from clipboard">Paste Clipboard</button>
                 <button id="btnClearReq" class="btn btn-sm">Clear</button>
               </div>
             </div>
-            <textarea id="reqInput" class="input req-textarea" placeholder="Paste any AI reply here. ContextStitch detects:
-1) ```contextstitch-request``` -> builds a Focused Full pack for the AI
-2) ```contextstitch-patch proj/path.js``` (SEARCH/REPLACE) or ```contextstitch-file proj/path.js``` -> diff preview, truncation guard, Undo & Save/ZIP
-3) ```contextstitch-notes``` & ```contextstitch-update``` (bump:, delete:, rename:, ignore:) -> 1-click workspace sync"></textarea>
+            <textarea id="reqInput" class="input req-textarea" placeholder="Paste the AI's full reply OR a single copied code block here.
+• File Requests (paths or contextstitch-request) -> builds a Focused Full .md pack
+• Patches (SEARCH/REPLACE with FILE: header — or bare SEARCH/REPLACE auto-matched to loaded files) -> Diff preview & Apply
+• Full Files (contextstitch-file), Notes (contextstitch-notes), & Ops (bump:, rename:, delete:, ignore:) -> safe 1-click sync"></textarea>
+          </div>
+
+          <div id="syncDetectBar" class="sync-detect-bar">
+            <div id="syncDetectChips" class="sync-detect-chips">Ready — paste an AI reply or code block above. Nothing changes until you click Apply.</div>
+            <span id="syncSafetyNote" class="sync-safety-note">100% local • Diff preview + Undo</span>
           </div>
 
           <div id="syncPanel" class="sync-panel">
@@ -913,6 +1137,27 @@
             </div>
           </div>
 
+          <div class="sync-empty-cards">
+            <div class="sync-empty-card">
+              <div class="sync-empty-card-title"><span class="sync-tag patch">PATCH / EDIT</span> Apply AI Changes Safely</div>
+              <p>Paste the AI's full reply — or just click <b>Copy Code</b> on a patch block. ContextStitch reads <code>FILE:</code> headers and even auto-matches bare <code>SEARCH / REPLACE</code> blocks against your loaded files.</p>
+              <pre class="sync-empty-code">FILE: my-project/src/app.js
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH
+const retries = 3;
+=======
+const retries = 5;
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</pre>
+              <p style="font-size:11px;color:var(--text-muted);">Inspect colorized diffs first → Apply Selected (with Undo) → Save to Folder or Download .zip.</p>
+            </div>
+            <div class="sync-empty-card">
+              <div class="sync-empty-card-title"><span class="sync-tag add">REQUEST</span> Send Exact Full Files Back</div>
+              <p>When the AI asks for full code from a Skeleton pack (using <code>contextstitch-request</code> or plain file paths), paste the reply here to export a tight Focused Full bundle.</p>
+              <pre class="sync-empty-code">my-project/src/manager.cpp:120-210
+my-project/src/manager.h</pre>
+              <p style="font-size:11px;color:var(--text-muted);">Also detects <code>bump:</code>, <code>rename:</code>, <code>delete:</code>, <code>ignore:</code>, and <code>contextstitch-notes</code> blocks.</p>
+            </div>
+          </div>
+
           <div class="req-split">
             <div class="req-matches">
               <div class="req-matches-head">
@@ -920,7 +1165,7 @@
                 <span id="reqUnmatchedBadge" style="color:var(--danger);display:none;"></span>
               </div>
               <div id="reqMatchesList" class="req-matches-list">
-                <div class="empty-state" style="padding:18px 10px;">Paste an AI reply above to match file requests, notes updates, or file patches.</div>
+                <div class="empty-state" style="padding:18px 10px;">Paste an AI reply above to match file requests, surgical patches, or workspace updates.</div>
               </div>
               <div id="reqUnmatchedBox" class="req-unmatched" style="display:none;"></div>
             </div>
@@ -929,6 +1174,7 @@
               <div class="req-matches-head">
                 <span id="reqPreviewTitle">Focused Full Bundle Preview</span>
                 <div style="display:flex;align-items:center;gap:8px;">
+                  <button id="btnShowFocusPreview" class="btn btn-xs" style="display:none;" title="Switch preview back to Focused Full Markdown">Focus Pack</button>
                   <button id="btnToggleDiffMode" class="btn btn-xs" style="display:none;" title="Switch between colorized Diff and Raw text">Raw</button>
                   <span id="reqPreviewMeta" style="font-family:var(--mono);font-size:10.5px;"></span>
                 </div>
@@ -963,7 +1209,7 @@
 
     <div class="guide-tabs">
       <button class="guide-tab active" data-gtab="workflow">1. Quick Workflow</button>
-      <button class="guide-tab" data-gtab="ailoop">2. AI Request Loop</button>
+      <button class="guide-tab" data-gtab="ailoop">2. AI Sync Loop</button>
       <button class="guide-tab" data-gtab="controls">3. Interface Map</button>
     </div>
 
@@ -1007,13 +1253,14 @@
 web-client/src/store.js
 api-server/server.py:12-60
 ```</pre>
-          <p>Paste the AI's reply into the <b>AI Sync</b> tab and click <b>Download Focus .md</b> or <b>Copy Focus .md</b>.</p>
+          <p>Paste either the <b>entire AI message</b> or just the copied code block into the <b>AI Sync</b> tab, then click <b>Copy Focus .md</b> or <b>Download Focus .md</b>.</p>
         </div>
 
         <div class="guide-card">
-          <div class="guide-card-title">2. Surgical Patches, Refactors, Notes &amp; Save to Disk / .ZIP</div>
-          <p>The <b>AI Sync</b> tab also detects surgical <code>SEARCH / REPLACE</code> patches, full-file updates (with automatic Diff preview &amp; lazy-truncation guard), notes updates, and refactor directives:</p>
-          <pre class="guide-code">```contextstitch-patch web-client/src/store.js
+          <div class="guide-card-title">2. Copy-Button-Proof Patches, Refactors &amp; Safe Apply</div>
+          <p>Put <code>FILE: project/path</code> <b>inside</b> the patch block so clicking a chat app's <b>Copy Code</b> button always preserves the target path (classic fence-line paths and bare <code>SEARCH / REPLACE</code> auto-matching are also supported):</p>
+          <pre class="guide-code">```contextstitch-patch
+FILE: web-client/src/store.js
 &lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH
   retryLimit: 3,
 =======
@@ -1027,10 +1274,10 @@ delete: web-client/src/legacy.js
 ignore: tmp-logs/
 ```
 ```contextstitch-notes
-mode: append
+NOTES: append
 - Added retry backoff to store sync.
 ```</pre>
-          <p>Click any detected item to inspect its colorized <b>Diff</b>, hit <b>Apply Selected</b> (with 1-click <b>↩ Undo</b>), then click <b>Save to Folder</b> (for live-linked folders) or <b>Download Updated .zip</b>.</p>
+          <p>Nothing modifies your workspace until you click <b>Apply Selected</b>. Inspect every colorized <b>Diff</b>, use <b>↩ Undo</b> anytime, then hit <b>Save to Folder</b> (for live-linked folders) or <b>Download Updated .zip</b>.</p>
         </div>
       </div>
 
@@ -1042,11 +1289,11 @@ mode: append
           </div>
           <div class="guide-kv">
             <b>Notes &amp; Rules</b>
-            <span>Write shared architecture notes (prepended to every pack) and custom auto-skip patterns (<code>*.ext</code>, <code>folder/</code>, or substrings).</span>
+            <span>Write shared architecture notes (prepended to every pack) and custom auto-skip patterns (<code>*.ext</code>, <code>*.egg-info/</code>, <code>folder/</code>, substrings, or <code>!negation</code>).</span>
           </div>
           <div class="guide-kv">
-            <b>Tree / Compact CSS / AI Hint</b>
-            <span>Toggle the ASCII workspace map, strip CSS down to <code>--vars</code> + <code>#ids</code> + <code>@keyframes</code>, or toggle the AI File-Request Protocol note.</span>
+            <b>Tree / Compact CSS / AI Hint / .gitignore</b>
+            <span>Toggle the workspace map, compact CSS (<code>--vars</code>, <code>#ids</code>, <code>@keyframes</code>), the AI Sync Protocol note, or per-project <code>.gitignore</code> auto-skipping.</span>
           </div>
           <div class="guide-kv">
             <b>Bulk Buttons</b>
@@ -1090,6 +1337,17 @@ mode: append
     '.next/',
     '__pycache__/',
     '.venv/',
+    'venv/',
+    '*.egg-info/',
+    '*.dist-info/',
+    '.pytest_cache/',
+    '.mypy_cache/',
+    '.ruff_cache/',
+    '.tox/',
+    '.coverage',
+    'htmlcov/',
+    '*.pyc',
+    '*.pyo',
     'package-lock.json',
     'yarn.lock',
     'pnpm-lock.yaml',
@@ -1105,6 +1363,28 @@ mode: append
     'woff','woff2','ttf','otf','eot','pdf','zip','7z','rar','tar','gz',
     'exe','dll','so','dylib','wasm','bin','sqlite','db','pyc'
   ]);
+
+  const PRUNE_DIRS = new Set([
+    'node_modules', '.git', '.venv', 'venv', '__pycache__', '.idea',
+    '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox', '.eggs',
+    '.next', '.nuxt', '.svelte-kit', '.turbo'
+  ]);
+
+  function shouldPruneDirName(name) {
+    const low = String(name || '').toLowerCase();
+    if (!low) return false;
+    if (PRUNE_DIRS.has(low)) return true;
+    if (low.endsWith('.egg-info') || low.endsWith('.dist-info')) return true;
+    return false;
+  }
+
+  function hasPrunedDirInRelPath(relPath) {
+    const parts = String(relPath || '').replace(/\\/g, '/').split('/');
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (shouldPruneDirName(parts[i])) return true;
+    }
+    return false;
+  }
 
   let projects = [];
   let selectedFileId = null;
@@ -1135,6 +1415,9 @@ mode: append
           includeTree: true,
           compactCss: true,
           includeAiHint: true,
+          useGitignore: true,
+          hideSkipped: true,
+          locked: false,
           pathModes: {}
         }
       }
@@ -1156,6 +1439,9 @@ mode: append
     const p = store.profiles[store.activeProfile];
     if (typeof p.compactCss !== 'boolean') p.compactCss = true;
     if (typeof p.includeAiHint !== 'boolean') p.includeAiHint = true;
+    if (typeof p.useGitignore !== 'boolean') p.useGitignore = true;
+    if (typeof p.hideSkipped !== 'boolean') p.hideSkipped = true;
+    if (typeof p.locked !== 'boolean') p.locked = false;
     return p;
   }
 
@@ -1195,6 +1481,17 @@ mode: append
     return idx > 0 ? base.slice(idx + 1).toLowerCase() : '';
   }
 
+  function getSafeFence(content, minLen = 3) {
+    const runs = String(content || '').match(/`+/g);
+    let maxRun = 0;
+    if (runs) {
+      for (const r of runs) {
+        if (r.length > maxRun) maxRun = r.length;
+      }
+    }
+    return '`'.repeat(Math.max(minLen, maxRun + 1));
+  }
+
   function isLikelyBinary(bytes, path) {
     const ext = getExt(path);
     if (BINARY_EXTS.has(ext)) return true;
@@ -1209,23 +1506,171 @@ mode: append
     return (suspicious / len) > 0.12;
   }
 
-  function matchesIgnore(path, patternText) {
-    const norm = path.replace(/\\/g, '/').toLowerCase();
-    const lines = String(patternText || '').split(/\r?\n/).map(s => s.trim().toLowerCase()).filter(Boolean);
-    for (const pat of lines) {
-      if (pat.startsWith('#')) continue;
-      if (pat.startsWith('*.')) {
-        if (norm.endsWith(pat.slice(1))) return true;
-      } else if (pat.endsWith('/')) {
-        if (norm.includes('/' + pat) || norm.startsWith(pat)) return true;
-      } else {
-        if (norm === pat || norm.endsWith('/' + pat) || norm.includes(pat)) return true;
+  function escapeRegexChar(ch) {
+    return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function globToRegexSource(glob) {
+    let out = '';
+    for (let i = 0; i < glob.length; i++) {
+      const ch = glob[i];
+      if (ch === '\\' && i + 1 < glob.length) {
+        out += escapeRegexChar(glob[++i]);
+        continue;
+      }
+      if (ch === '*') {
+        if (glob[i + 1] === '*') {
+          while (glob[i + 1] === '*') i++;
+          if (glob[i + 1] === '/') {
+            i++;
+            out += '(?:.*/)?';
+          } else {
+            out += '.*';
+          }
+        } else {
+          out += '[^/]*';
+        }
+        continue;
+      }
+      if (ch === '?') {
+        out += '[^/]';
+        continue;
+      }
+      if (ch === '[') {
+        let j = i + 1;
+        if (j < glob.length && (glob[j] === '!' || glob[j] === '^')) j++;
+        if (j < glob.length && glob[j] === ']') j++;
+        while (j < glob.length && glob[j] !== ']') {
+          if (glob[j] === '\\' && j + 1 < glob.length) j++;
+          j++;
+        }
+        if (j < glob.length && glob[j] === ']') {
+          let cls = glob.slice(i + 1, j);
+          if (cls.startsWith('!')) cls = '^' + cls.slice(1);
+          out += '[' + cls + ']';
+          i = j;
+          continue;
+        }
+        out += '\\[';
+        continue;
+      }
+      out += escapeRegexChar(ch);
+    }
+    return out;
+  }
+
+  function compileGlobRule(rawLine, { dirPrefix = '', allowSubstring = false } = {}) {
+    let line = String(rawLine || '').replace(/\r$/, '');
+    // Strip unescaped trailing spaces (gitignore spec)
+    while (line.endsWith(' ') && !line.endsWith('\\ ')) {
+      line = line.slice(0, -1);
+    }
+    const trimmedStart = line.replace(/^\s+/, '');
+    if (!trimmedStart) return null;
+    if (trimmedStart.startsWith('#')) return null;
+
+    let pat = trimmedStart;
+    let negated = false;
+    if (pat.startsWith('!')) {
+      negated = true;
+      pat = pat.slice(1);
+    } else if (pat.startsWith('\\#') || pat.startsWith('\\!')) {
+      pat = pat.slice(1);
+    }
+    pat = pat.replace(/\\/g, '/').trim();
+    if (!pat) return null;
+
+    const hasLeadingSlash = pat.startsWith('/');
+    if (hasLeadingSlash) pat = pat.slice(1);
+    const dirOnly = pat.endsWith('/');
+    if (dirOnly) pat = pat.slice(0, -1);
+    if (!pat) return null;
+
+    const hasInnerSlash = pat.includes('/');
+    const hasGlobMeta = /[*?[]/.test(pat);
+    const anchored = hasLeadingSlash || hasInnerSlash;
+    const prefixSrc = dirPrefix ? escapeRegexChar(dirPrefix) : '';
+
+    if (!allowSubstring || dirOnly || hasGlobMeta || anchored) {
+      const body = globToRegexSource(pat);
+      const anchorSrc = anchored ? '^' + prefixSrc : '^' + prefixSrc + '(?:.*/)?';
+      const tailSrc = dirOnly ? '/' : '(?:/|$)';
+      try {
+        const regex = new RegExp(anchorSrc + body + tailSrc, 'i');
+        return { negated, regex, isSubstring: false };
+      } catch {
+        return null;
       }
     }
+
+    // Legacy plain substring fallback for ContextStitch Auto-Skip Patterns
+    return { negated, needle: pat.toLowerCase(), isSubstring: true };
+  }
+
+  function matchesCompiledRules(relPath, rules) {
+    if (!rules || !rules.length) return false;
+    const norm = relPath.replace(/\\/g, '/');
+    const normLower = norm.toLowerCase();
+    let ignored = false;
+    for (const rule of rules) {
+      const hit = rule.isSubstring
+        ? (normLower === rule.needle || normLower.endsWith('/' + rule.needle) || normLower.includes(rule.needle))
+        : rule.regex.test(norm);
+      if (hit) {
+        ignored = !rule.negated;
+      }
+    }
+    return ignored;
+  }
+
+  function matchesIgnore(path, patternText) {
+    const lines = String(patternText || '').split(/\r?\n/);
+    const rules = [];
+    for (const line of lines) {
+      const r = compileGlobRule(line, { allowSubstring: true });
+      if (r) rules.push(r);
+    }
+    return matchesCompiledRules(path, rules);
+  }
+
+  function compileProjectGitignoreRules(fileEntries) {
+    const giFiles = (fileEntries || [])
+      .filter(f => /(^|\/)\.gitignore$/i.test(f.path) && typeof f.content === 'string')
+      .sort((a, b) => a.path.split('/').length - b.path.split('/').length);
+    const rules = [];
+    for (const gf of giFiles) {
+      const slashIdx = gf.path.lastIndexOf('/');
+      const dirPrefix = slashIdx >= 0 ? gf.path.slice(0, slashIdx + 1) : '';
+      for (const line of gf.content.split(/\r?\n/)) {
+        const r = compileGlobRule(line, { dirPrefix, allowSubstring: false });
+        if (r) rules.push(r);
+      }
+    }
+    return rules;
+  }
+
+  function refreshProjectGitignore(proj) {
+    if (!proj) return;
+    proj.gitignoreRules = compileProjectGitignoreRules(proj.files);
+  }
+
+  function shouldIgnoreByGitignore(filePath, proj, profile = getProfile()) {
+    if (profile?.useGitignore === false) return false;
+    if (!proj?.gitignoreRules?.length) return false;
+    // Never auto-hide .gitignore itself via its own rules
+    if (/(^|\/)\.gitignore$/i.test(filePath)) return false;
+    return matchesCompiledRules(filePath, proj.gitignoreRules);
+  }
+
+  function shouldIgnoreFile(projName, filePath, proj, profile = getProfile()) {
+    const fullKey = `${projName}/${filePath}`;
+    const pats = profile?.ignorePatterns ?? DEFAULT_IGNORES;
+    if (matchesIgnore(filePath, pats) || matchesIgnore(fullKey, pats)) return true;
+    if (shouldIgnoreByGitignore(filePath, proj, profile)) return true;
     return false;
   }
 
-  function resolveFileModeForProfile(projName, filePath, isBinary, profile = getProfile()) {
+  function resolveFileModeForProfile(projName, filePath, isBinary, profile = getProfile(), proj = null) {
     if (isBinary) return 'skip';
     const fullKey = `${projName}/${filePath}`;
     const pm = profile?.pathModes || {};
@@ -1233,8 +1678,7 @@ mode: append
     if (savedMode && ['full', 'skel', 'skip'].includes(savedMode)) {
       return savedMode;
     }
-    const pats = profile?.ignorePatterns ?? DEFAULT_IGNORES;
-    if (matchesIgnore(filePath, pats) || matchesIgnore(fullKey, pats)) {
+    if (shouldIgnoreFile(projName, filePath, proj, profile)) {
       return 'skip';
     }
     return 'full';
@@ -1242,7 +1686,6 @@ mode: append
 
   function applyActiveProfileToProjects({ respectPathModes = true } = {}) {
     const profile = getProfile();
-    const pats = profile.ignorePatterns ?? DEFAULT_IGNORES;
     for (const p of projects) {
       for (const f of p.files) {
         if (f.isBinary) {
@@ -1250,10 +1693,9 @@ mode: append
           continue;
         }
         if (respectPathModes) {
-          f.mode = resolveFileModeForProfile(p.name, f.path, false, profile);
+          f.mode = resolveFileModeForProfile(p.name, f.path, false, profile, p);
         } else {
-          const fullKey = `${p.name}/${f.path}`;
-          if (matchesIgnore(f.path, pats) || matchesIgnore(fullKey, pats)) {
+          if (shouldIgnoreFile(p.name, f.path, p, profile)) {
             f.mode = 'skip';
           } else if (f.mode === 'skip') {
             f.mode = 'full';
@@ -1644,15 +2086,133 @@ mode: append
       endIdx > startIdx ? `L${startIdx + 1}-${endIdx + 1}: ` : `L${startIdx + 1}: `;
 
     if (ext === 'py') {
+      const scanPyAssign = (startIdx, maxLines = 48) => {
+        const firstLine = lines[startIdx];
+        const firstCode = stripPyLineComment(firstLine);
+        let parenD = 0, brackD = 0, braceD = 0;
+        let inS = false, inD = false, esc = false;
+        let tripleQ = null;
+        const limit = Math.min(lines.length, startIdx + maxLines);
+
+        const countDelims = (s) => {
+          for (let ci = 0; ci < s.length; ci++) {
+            const ch = s[ci];
+            const tri = s.slice(ci, ci + 3);
+            if (tripleQ) {
+              if (tri === tripleQ) { tripleQ = null; ci += 2; }
+              continue;
+            }
+            if (inS || inD) {
+              if (esc) { esc = false; continue; }
+              if (ch === '\\') { esc = true; continue; }
+              if (inS && ch === "'") inS = false;
+              else if (inD && ch === '"') inD = false;
+              continue;
+            }
+            if (ch === '#') break;
+            if (tri === '"""' || tri === "'''") { tripleQ = tri; ci += 2; continue; }
+            if (ch === "'") inS = true;
+            else if (ch === '"') inD = true;
+            else if (ch === '(') parenD++;
+            else if (ch === ')') parenD--;
+            else if (ch === '[') brackD++;
+            else if (ch === ']') brackD--;
+            else if (ch === '{') braceD++;
+            else if (ch === '}') braceD--;
+          }
+        };
+
+        countDelims(firstLine);
+        if (parenD <= 0 && brackD <= 0 && braceD <= 0 && !tripleQ) {
+          const compact = firstCode.trimEnd();
+          return { text: compact.length > 165 ? compact.slice(0, 161) + ' ...' : compact, endIdx: startIdx };
+        }
+
+        const collected = [firstCode.trim()];
+        let endIdx = startIdx;
+        for (let li = startIdx + 1; li < limit; li++) {
+          const rawLine = lines[li];
+          const codePart = stripPyLineComment(rawLine).trim();
+          countDelims(rawLine);
+          if (codePart) collected.push(codePart);
+          endIdx = li;
+          if (parenD <= 0 && brackD <= 0 && braceD <= 0 && !tripleQ) break;
+        }
+        const indent = firstLine.match(/^(\s*)/)[1];
+        const joined = collected.join(' ')
+          .replace(/\{\s+/g, '{ ')
+          .replace(/\s+\}/g, ' }')
+          .replace(/\[\s+/g, '[ ')
+          .replace(/\s+\]/g, ' ]')
+          .replace(/\(\s+/g, '(')
+          .replace(/\s+\)/g, ')')
+          .replace(/,\s*([}\])])/, '$1')
+          .replace(/\s+,/g, ',');
+        const fullLine = indent + joined;
+        return {
+          text: fullLine.length <= 165 ? fullLine : fullLine.slice(0, 161) + ' ...',
+          endIdx
+        };
+      };
+
       const kept = [];
+      const classStack = [];
+      let methodIndent = null;
+      let pendingDataclass = false;
+      let inDocstring = null;
+
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
         const t = l.trim();
-        if (/^(?:async\s+)?def\s+|^class\s+/.test(t)) {
+
+        // Skip module/class/function triple-quoted docstrings so contents aren't misread as fields
+        if (inDocstring) {
+          if (t.includes(inDocstring)) inDocstring = null;
+          continue;
+        }
+        if (/^(?:r|u|f|b|fr|rf)?("""|''')/i.test(t)) {
+          const q = t.match(/("""|''')/)[1];
+          const firstPos = t.indexOf(q);
+          const secondPos = t.indexOf(q, firstPos + 3);
+          if (secondPos === -1) inDocstring = q;
+          continue;
+        }
+        if (!t || t.startsWith('#')) continue;
+
+        const indentLen = l.match(/^(\s*)/)[1].length;
+
+        // Maintain active class & method scope stacks
+        if (methodIndent !== null && indentLen <= methodIndent) {
+          methodIndent = null;
+        }
+        while (classStack.length > 0 && indentLen <= classStack[classStack.length - 1].indent) {
+          classStack.pop();
+        }
+        const curClass = classStack.length > 0 ? classStack[classStack.length - 1] : null;
+        const inMethodBody = methodIndent !== null && indentLen > methodIndent;
+
+        if (/^(?:async\s+)?def\s+/.test(t)) {
+          pendingDataclass = false;
           const res = scanPythonClause(lines, i, true, 32);
           kept.push(fmtLineTag(i, res.endIdx) + res.text);
+          methodIndent = indentLen;
           i = res.endIdx;
-        } else if (t.startsWith('@')) {
+          continue;
+        }
+
+        if (/^class\s+/.test(t)) {
+          const res = scanPythonClause(lines, i, true, 32);
+          kept.push(fmtLineTag(i, res.endIdx) + res.text);
+          const isEnum = /\b(?:IntEnum|StrEnum|Enum|Flag|IntFlag)\b/.test(res.text);
+          classStack.push({ indent: indentLen, memberIndent: null, isDataclass: pendingDataclass, isEnum });
+          pendingDataclass = false;
+          methodIndent = null;
+          i = res.endIdx;
+          continue;
+        }
+
+        if (t.startsWith('@')) {
+          if (/^@(?:dataclasses\.)?dataclass\b/.test(t)) pendingDataclass = true;
           if (stripPyLineComment(t).includes('(')) {
             const res = scanPythonClause(lines, i, false, 18);
             kept.push(fmtLineTag(i, res.endIdx) + res.text);
@@ -1660,13 +2220,48 @@ mode: append
           } else {
             kept.push(fmtLineTag(i) + l);
           }
-        } else if (/^(?:from\s+\S+\s+import\s+|import\s+)/.test(t)) {
+          continue;
+        }
+
+        if (/^(?:from\s+\S+\s+import\s+|import\s+)/.test(t) && !inMethodBody) {
           if (stripPyLineComment(t).includes('(')) {
             const res = scanPythonClause(lines, i, false, 18);
             kept.push(res.text);
             i = res.endIdx;
           } else {
             kept.push(l);
+          }
+          continue;
+        }
+
+        // Direct class-level typed fields (dataclass / TypedDict / NamedTuple / Pydantic / class vars) & Enum/UPPER constants
+        if (curClass && !inMethodBody && indentLen > curClass.indent) {
+          if (curClass.memberIndent === null) curClass.memberIndent = indentLen;
+          if (indentLen === curClass.memberIndent) {
+            const codeOnly = stripPyLineComment(t).trim();
+            const isTypedField = /^[A-Za-z_][A-Za-z0-9_]*\s*:\s*[^=]+(?:\s*=.*)?$/.test(codeOnly);
+            const isClassConst = /^(?:[A-Z][A-Z0-9_]+|__all__)\s*=/.test(codeOnly);
+            const isEnumMember = curClass.isEnum && /^[A-Za-z_][A-Za-z0-9_]*\s*=/.test(codeOnly);
+            if (isTypedField || isClassConst || isEnumMember) {
+              const res = scanPyAssign(i, 24);
+              kept.push(fmtLineTag(i, res.endIdx) + res.text);
+              i = res.endIdx;
+              continue;
+            }
+          }
+        }
+
+        // Module-level constants, __version__, __all__, TypeAlias / Final declarations
+        if (indentLen === 0 && !curClass && !inMethodBody) {
+          pendingDataclass = false;
+          const codeOnly = stripPyLineComment(t).trim();
+          const isModConst = /^(?:__version__|__all__|[A-Z][A-Z0-9_]{1,})\s*(?::[^=]+)?=/.test(codeOnly);
+          const isTypeAlias = /^[A-Za-z_][A-Za-z0-9_]*\s*:\s*(?:TypeAlias|Final\b)/.test(codeOnly);
+          if (isModConst || isTypeAlias) {
+            const res = scanPyAssign(i, 48);
+            kept.push(fmtLineTag(i, res.endIdx) + res.text);
+            i = res.endIdx;
+            continue;
           }
         }
       }
@@ -1929,15 +2524,65 @@ mode: append
       .toLowerCase();
   }
 
+  function extractTomlProjectVersion(content) {
+    const lines = String(content || '').split(/\r?\n/);
+    let section = '';
+    for (const line of lines) {
+      const t = line.trim();
+      if (!t || t.startsWith('#')) continue;
+      const secM = t.match(/^\[([^\]]+)\]$/);
+      if (secM) {
+        section = secM[1].trim().toLowerCase();
+        continue;
+      }
+      if (section === 'project' || section === 'tool.poetry') {
+        const vM = t.match(/^version\s*=\s*(['"])([^'"]+)\1/);
+        if (vM && vM[2].trim()) return vM[2].trim();
+      }
+    }
+    return '';
+  }
+
+  function updateTomlProjectVersion(content, nextVer) {
+    const useCrlf = String(content || '').includes('\r\n');
+    const lines = String(content || '').replace(/\r\n/g, '\n').split('\n');
+    let section = '';
+    let changed = false;
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (!t || t.startsWith('#')) continue;
+      const secM = t.match(/^\[([^\]]+)\]$/);
+      if (secM) {
+        section = secM[1].trim().toLowerCase();
+        continue;
+      }
+      if (section === 'project' || section === 'tool.poetry') {
+        const vM = lines[i].match(/^(\s*version\s*=\s*['"])([^'"]+)(['"].*)$/);
+        if (vM) {
+          lines[i] = `${vM[1]}${nextVer}${vM[3]}`;
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return content;
+    return useCrlf ? lines.join('\r\n') : lines.join('\n');
+  }
+
   function detectProjectVersion(files) {
-    const candidates = files.filter(f => /(^|\/)(?:manifest|package)\.json$/i.test(f.path));
-    for (const f of candidates) {
+    const jsonCandidates = files.filter(f => /(^|\/)(?:manifest|package)\.json$/i.test(f.path));
+    for (const f of jsonCandidates) {
       try {
         const obj = JSON.parse(f.content);
         if (obj && typeof obj.version === 'string' && obj.version.trim()) {
           return obj.version.trim();
         }
       } catch {}
+    }
+    const tomlCandidates = files.filter(f => /(^|\/)pyproject\.toml$/i.test(f.path));
+    for (const f of tomlCandidates) {
+      const v = extractTomlProjectVersion(f.content);
+      if (v) return v;
     }
     return '';
   }
@@ -1965,6 +2610,8 @@ mode: append
         if (re.test(updated)) {
           updated = updated.replace(re, `$1${nextVer}$3`);
         }
+      } else if (/(^|\/)pyproject\.toml$/i.test(f.path)) {
+        updated = updateTomlProjectVersion(updated, nextVer);
       } else if (/\.(?:js|mjs|cjs|ts|tsx|jsx)$/i.test(f.path)) {
         const re = /(\b(?:EXT_VERSION|APP_VERSION|VERSION)\s*=\s*['"`])([^'"`]+)(['"`])/;
         if (re.test(updated)) {
@@ -2350,6 +2997,13 @@ mode: append
     let changedCount = 0;
     let addedCount = 0;
 
+    // Pre-compile any .gitignore files so initial mode resolution respects them immediately
+    const preGiEntries = rawEntries
+      .filter(e => e.path && /(^|\/)\.gitignore$/i.test(e.path) && !e.preBinary && !e.unsupported)
+      .map(e => ({ path: e.path, content: td.decode(e.bytes) }));
+    const gitignoreRules = compileProjectGitignoreRules(preGiEntries);
+    const giContext = { gitignoreRules };
+
     const files = rawEntries
       .filter(e => e.path)
       .sort((a, b) => a.path.localeCompare(b.path))
@@ -2364,7 +3018,7 @@ mode: append
         }
 
         // Preserve explicit per-file mode across refreshes / version bumps
-        let mode = resolveFileModeForProfile(name, e.path, binary, profile);
+        let mode = resolveFileModeForProfile(name, e.path, binary, profile, giContext);
         if (!binary && prevFile && !profile?.pathModes?.[`${name}/${e.path}`] && !profile?.pathModes?.[e.path]) {
           mode = prevFile.mode;
         }
@@ -2393,10 +3047,13 @@ mode: append
       name,
       source,
       version,
+      gitignoreRules,
       dirHandle: dirHandle || (prevProj && source === 'folder' ? prevProj.dirHandle : null),
       dirty: false,
       pendingDeletes: [],
       collapsed: prevProj ? prevProj.collapsed : false,
+      collapsedDirs: prevProj?.collapsedDirs ? new Set(prevProj.collapsedDirs) : new Set(),
+      showSkippedLocal: prevProj ? Boolean(prevProj.showSkippedLocal) : false,
       files
     };
 
@@ -2433,7 +3090,7 @@ mode: append
     for (const entry of entries) {
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isDirectory) {
-        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        if (shouldPruneDirName(entry.name)) continue;
         const sub = await readAllDirectoryEntries(entry, relPath);
         results.push(...sub);
       } else if (entry.isFile) {
@@ -2450,7 +3107,7 @@ mode: append
     for await (const [entryName, handle] of dirHandle.entries()) {
       const relPath = prefix ? `${prefix}/${entryName}` : entryName;
       if (handle.kind === 'directory') {
-        if (entryName === 'node_modules' || entryName === '.git') continue;
+        if (shouldPruneDirName(entryName)) continue;
         const sub = await readDirectoryHandle(handle, relPath);
         results.push(...sub);
       } else if (handle.kind === 'file') {
@@ -2537,6 +3194,7 @@ mode: append
         }
         file.dirty = true;
         proj.version = detectProjectVersion(proj.files) || proj.version;
+        if (/(^|\/)\.gitignore$/i.test(file.path)) refreshProjectGitignore(proj);
         proj.dirty = true;
         updatedNames.push(`${proj.name}/${file.path}`);
       } else {
@@ -2640,7 +3298,7 @@ mode: append
       const rawEntries = [];
       for (const f of files) {
         const rel = f.webkitRelativePath ? f.webkitRelativePath.slice(rootName.length + 1) : f.name;
-        if (rel.includes('node_modules/') || rel.startsWith('.git/') || rel.includes('/.git/')) continue;
+        if (hasPrunedDirInRelPath(rel)) continue;
         const buf = await f.arrayBuffer();
         rawEntries.push({ path: rel, size: f.size, bytes: new Uint8Array(buf) });
       }
@@ -2714,12 +3372,12 @@ mode: append
     const profile = getProfile();
     const parts = [];
     parts.push(`# Context Pack (${store.activeProfile})`);
-    parts.push(`> Generated locally with ContextStitch v1.5.0 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
+    parts.push(`> Generated locally with ContextStitch v1.6.3 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
 
     const hasPartial = projects.some(p => p.files.some(f => !f.isBinary && (f.mode === 'skel' || f.mode === 'skip')));
     if (profile.includeAiHint !== false && projects.length > 0) {
       const hintLines = [
-        '> **ContextStitch AI Sync Protocol:**',
+        '> **ContextStitch AI Sync Protocol (v1.6):**',
         hasPartial
           ? '> - **Need Full Code?** Files marked `(skeleton)` show structure with `L<line>:` numbers (some files may be omitted). End your reply with a `contextstitch-request` block (`project/path` or `project/path:start-end`):'
           : '> - **Need Specific Slices?** End your reply with a `contextstitch-request` block (`project/path` or `project/path:start-end`):',
@@ -2727,8 +3385,16 @@ mode: append
         '> project-name/path/to/file.js',
         '> project-name/path/to/large-file.js:410-560',
         '> ```',
-        '> - **Surgical Patch (preferred for large files):** Emit ```` ```contextstitch-patch project-name/path/to/file.js ```` with one or more `<<<<<<< SEARCH` / `=======` / `>>>>>>> REPLACE` blocks (or full file via ```` ```contextstitch-file project-name/path/to/file.js ```` — avoid `// ... existing code` placeholders).',
-        '> - **Update Notes or Refactor Workspace:** Emit ```` ```contextstitch-notes ```` (optional line 1 `mode: append`) and/or ```` ```contextstitch-update ```` with `bump: proj -> 1.2.0`, `rename: proj/a.js -> proj/b.js`, `delete: proj/old.js`, `ignore: pattern/`. The user pastes your reply into **AI Sync** to inspect diffs, apply (with Undo), and save directly to disk or export `.zip`.\n'
+        '> - **Surgical Patch (preferred — copy-button-proof):** Put `FILE: project/path` **inside** a `contextstitch-patch` block (multiple `FILE:` sections in one block are supported) followed by `<<<<<<< SEARCH` / `=======` / `>>>>>>> REPLACE`:',
+        '> ```contextstitch-patch',
+        '> FILE: project-name/path/to/file.js',
+        '> <<<<<<< SEARCH',
+        '> old lines',
+        '> =======',
+        '> new lines',
+        '> >>>>>>> REPLACE',
+        '> ```',
+        '> - **Full File / Notes / Workspace Ops (copy-button-proof):** Emit ```` ```contextstitch-file ```` with `FILE: project/path` on line 1 (no `// ... existing code` stubs), ```` ```contextstitch-notes ```` with `NOTES: replace` (or `NOTES: append`) on line 1, or ```` ```contextstitch-update ```` (`bump:`, `rename:`, `delete:`, `ignore:`). The user can paste your whole reply OR click Copy Code on any block into **AI Sync** to inspect diffs, apply (with Undo), and save to disk or `.zip`.\n'
       ];
       parts.push(hintLines.join('\n'));
     }
@@ -2742,7 +3408,9 @@ mode: append
         .filter(p => p.files.some(f => f.mode !== 'skip'))
         .map(p => buildAsciiTree(p));
       if (trees.length > 0) {
-        parts.push('## Workspace Tree\n```text\n' + trees.join('\n\n') + '\n```\n');
+        const treeBody = trees.join('\n\n');
+        const treeFence = getSafeFence(treeBody);
+        parts.push(`## Workspace Tree\n${treeFence}text\n${treeBody}\n${treeFence}\n`);
       }
     }
 
@@ -2754,7 +3422,8 @@ mode: append
         const ext = getExt(f.path) || 'text';
         const tag = f.mode === 'skel' ? 'skeleton' : 'full';
         const body = f.mode === 'skel' ? f.skelContent : f.content;
-        parts.push(`### \`${p.name}/${f.path}\` (${tag})\n\`\`\`${ext}\n${body}\n\`\`\`\n`);
+        const fence = getSafeFence(body);
+        parts.push(`### \`${p.name}/${f.path}\` (${tag})\n${fence}${ext}\n${body}\n${fence}\n`);
       }
     }
 
@@ -2782,17 +3451,73 @@ mode: append
     $('chkTree').checked = p.includeTree !== false;
     $('chkCompactCss').checked = p.compactCss !== false;
     $('chkAiHint').checked = p.includeAiHint !== false;
+    $('chkGitignore').checked = p.useGitignore !== false;
+    $('chkHideSkipped').checked = p.hideSkipped !== false;
+    renderLockState();
+  }
+
+  function isModesLocked() {
+    return Boolean(getProfile().locked);
+  }
+
+  function guardModeLock() {
+    if (!isModesLocked()) return false;
+    showToast('Preset is locked — click 🔒 in the top bar to edit file modes');
+    return true;
+  }
+
+  function renderLockState() {
+    const locked = isModesLocked();
+    const btn = $('btnLockProfile');
+    if (btn) {
+      btn.textContent = locked ? '🔒 Locked' : '🔓';
+      btn.classList.toggle('btn-locked', locked);
+      btn.title = locked
+        ? 'Preset file modes are LOCKED (click to unlock F/S/× editing)'
+        : 'Lock file modes (F/S/×) to prevent accidental changes';
+    }
+    const leftPane = document.querySelector('.left-pane');
+    if (leftPane) leftPane.classList.toggle('modes-locked', locked);
+  }
+
+  function buildProjectFolderTree(files) {
+    const root = { name: '', path: '', dirs: new Map(), files: [] };
+    for (const f of files) {
+      const parts = f.path.split('/');
+      let node = root;
+      let curPath = '';
+      for (let i = 0; i < parts.length - 1; i++) {
+        const seg = parts[i];
+        curPath = curPath ? `${curPath}/${seg}` : seg;
+        if (!node.dirs.has(seg)) {
+          node.dirs.set(seg, { name: seg, path: curPath, dirs: new Map(), files: [] });
+        }
+        node = node.dirs.get(seg);
+      }
+      node.files.push(f);
+    }
+    return root;
+  }
+
+  function collectSubtreeFiles(node, out = []) {
+    for (const f of node.files) out.push(f);
+    for (const child of node.dirs.values()) collectSubtreeFiles(child, out);
+    return out;
   }
 
   function renderTree() {
     const wrap = $('treeScroll');
     const q = $('searchInput').value.trim().toLowerCase();
+    const profile = getProfile();
+    const hideSkippedGlobal = profile.hideSkipped !== false;
+    const locked = isModesLocked();
     const liveCount = projects.filter(p => p.dirHandle).length;
     const refAllBtn = $('btnRefreshAll');
     if (refAllBtn) {
       refAllBtn.style.display = liveCount > 0 ? 'inline-flex' : 'none';
       refAllBtn.textContent = liveCount > 1 ? `↻ Refresh (${liveCount})` : '↻ Refresh';
     }
+    renderLockState();
 
     if (!projects.length) {
       wrap.innerHTML = `
@@ -2801,7 +3526,7 @@ mode: append
           <div class="empty-steps">
             <div class="empty-step"><span class="step-num">1</span><span>Drop one or more project <b>folders</b> or <b>.zip</b> archives above.</span></div>
             <div class="empty-step"><span class="step-num">2</span><span>Set files to <b>F</b> (Full), <b>S</b> (Skeleton), or <b>×</b> (Skip) to fit your token budget.</span></div>
-            <div class="empty-step"><span class="step-num">3</span><span>Click <b>Copy Markdown</b> or <b>Download .md</b> — paste AI replies in <b>AI Request</b> for 1-click Full follow-ups.</span></div>
+            <div class="empty-step"><span class="step-num">3</span><span>Click <b>Copy Markdown</b> or <b>Download .md</b> — paste AI replies or code blocks in <b>AI Sync</b> to fetch Full files or apply patches.</span></div>
           </div>
           <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm btn-active" data-open-guide="1">? Quick Guide</button>
@@ -2812,17 +3537,24 @@ mode: append
     }
 
     wrap.innerHTML = projects.map(p => {
-      const visibleFiles = p.files.filter(f => !q || f.path.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+      if (!p.collapsedDirs) p.collapsedDirs = new Set();
+      const hideSkipped = hideSkippedGlobal && !q && !p.showSkippedLocal;
+      const matchedFiles = p.files.filter(f => !q || f.path.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+      const hiddenSkippedCount = hideSkipped ? matchedFiles.filter(f => f.mode === 'skip').length : 0;
+      const visibleFiles = hideSkipped ? matchedFiles.filter(f => f.mode !== 'skip') : matchedFiles;
+
       const activeCount = p.files.filter(f => f.mode !== 'skip').length;
       const projTokens = p.files.reduce((sum, f) => sum + (f.mode === 'full' ? f.fullTokens : f.mode === 'skel' ? f.skelTokens : 0), 0);
 
-      const rowsHtml = visibleFiles.map(f => {
+      const renderFileRow = (f, depth) => {
         const tok = f.mode === 'full' ? f.fullTokens : f.mode === 'skel' ? f.skelTokens : 0;
         const isSel = f.id === selectedFileId;
         const binTag = f.isBinary ? ' [bin]' : '';
+        const baseName = f.path.split('/').pop() || f.path;
+        const padLeft = 10 + depth * 14;
         return `
-          <div class="file-row mode-${f.mode}${isSel ? ' selected' : ''}" data-file-id="${f.id}">
-            <span class="file-path" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}${binTag}</span>
+          <div class="file-row mode-${f.mode}${isSel ? ' selected' : ''}" data-file-id="${f.id}" style="padding-left:${padLeft}px;">
+            <span class="file-path" title="${escapeHtml(f.path)}">${escapeHtml(baseName)}${binTag}</span>
             <span class="file-meta">${f.mode === 'skip' ? formatBytes(f.size) : tok + 't'}</span>
             <div class="mode-pill" data-stop="1">
               <button class="mode-btn${f.mode === 'full' ? ' on-full' : ''}" data-set-mode="full" data-pid="${p.id}" data-fid="${f.id}" ${f.isBinary ? 'disabled' : ''}>F</button>
@@ -2831,10 +3563,74 @@ mode: append
             </div>
           </div>
         `;
-      }).join('');
+      };
+
+      const renderDirNode = (node, depth) => {
+        let out = '';
+        const sortedDirs = [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
+        for (const dir of sortedDirs) {
+          const subFiles = collectSubtreeFiles(dir, []);
+          const subActive = subFiles.filter(x => x.mode !== 'skip').length;
+          const isCollapsed = !q && p.collapsedDirs.has(dir.path);
+          const padLeft = 10 + depth * 14;
+          out += `
+            <div class="dir-row${subActive === 0 ? ' dir-all-skip' : ''}" data-toggle-dir="${escapeHtml(dir.path)}" data-pid="${p.id}" style="padding-left:${padLeft}px;">
+              <div class="dir-title-wrap">
+                <span class="dir-caret">${isCollapsed ? '▸' : '▾'}</span>
+                <span class="dir-name" title="${escapeHtml(dir.path)}/">${escapeHtml(dir.name)}/</span>
+                <span class="dir-count">${subActive}/${subFiles.length}</span>
+              </div>
+              <div class="dir-actions" data-stop="1">
+                <button class="dir-act-btn" data-dir-bulk="full" data-pid="${p.id}" data-dir="${escapeHtml(dir.path)}" title="Set folder to Full">F</button>
+                <button class="dir-act-btn" data-dir-bulk="skel" data-pid="${p.id}" data-dir="${escapeHtml(dir.path)}" title="Set folder to Skeleton">S</button>
+                <button class="dir-act-btn" data-dir-bulk="skip" data-pid="${p.id}" data-dir="${escapeHtml(dir.path)}" title="Skip entire folder">×</button>
+              </div>
+            </div>
+          `;
+          if (!isCollapsed) {
+            out += renderDirNode(dir, depth + 1);
+          }
+        }
+        const sortedFiles = [...node.files].sort((a, b) => {
+          const aSkip = a.mode === 'skip' ? 1 : 0;
+          const bSkip = b.mode === 'skip' ? 1 : 0;
+          if (aSkip !== bSkip) return aSkip - bSkip;
+          return a.path.localeCompare(b.path);
+        });
+        for (const f of sortedFiles) {
+          out += renderFileRow(f, depth);
+        }
+        return out;
+      };
+
+      const folderRoot = buildProjectFolderTree(visibleFiles);
+      const rowsHtml = renderDirNode(folderRoot, 0);
+
+      let skippedFooterHtml = '';
+      if (hiddenSkippedCount > 0) {
+        skippedFooterHtml = `
+          <div class="skipped-footer" data-toggle-proj-skipped="${p.id}" title="Click to temporarily show skipped files in this project">
+            <span>▸ ${hiddenSkippedCount.toLocaleString()} skipped file(s) hidden</span>
+            <span>Show</span>
+          </div>`;
+      } else if (hideSkippedGlobal && !q && p.showSkippedLocal && p.files.some(f => f.mode === 'skip')) {
+        const skCnt = p.files.filter(f => f.mode === 'skip').length;
+        skippedFooterHtml = `
+          <div class="skipped-footer" data-toggle-proj-skipped="${p.id}" title="Click to hide skipped files again">
+            <span>▾ Showing ${skCnt.toLocaleString()} skipped file(s)</span>
+            <span>Hide</span>
+          </div>`;
+      }
 
       const verBadge = p.version
         ? `<span class="proj-ver" data-bump-proj="${p.id}" title="Click to bump project version">v${escapeHtml(p.version)}</span>`
+        : '';
+      const useGi = profile.useGitignore !== false;
+      const giSkipped = (useGi && p.gitignoreRules?.length)
+        ? p.files.filter(f => f.mode === 'skip' && !f.isBinary && shouldIgnoreByGitignore(f.path, p)).length
+        : 0;
+      const giBadge = (useGi && p.gitignoreRules?.length)
+        ? `<span class="proj-gi" title=".gitignore active (${giSkipped} file(s) currently skipped by .gitignore)">.gi${giSkipped ? ':' + giSkipped : ''}</span>`
         : '';
       const dirtyDot = p.dirty
         ? `<span class="proj-dirty" title="Modified in ContextStitch — click ZIP to export updated archive"></span>`
@@ -2853,18 +3649,19 @@ mode: append
               ${dirtyDot}
               <span class="proj-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
               ${verBadge}
+              ${giBadge}
               <span class="proj-badge">${activeCount}/${p.files.length} • ${projTokens.toLocaleString()}t</span>
             </div>
             <div class="proj-actions" data-stop="1">
               ${saveDiskBtn}
               ${refreshBtn}
               <button class="btn btn-xs" data-zip-proj="${p.id}" title="Export this project as .zip">ZIP</button>
-              <button class="btn btn-xs" data-proj-bulk="full" data-pid="${p.id}" title="Set project to Full">F</button>
-              <button class="btn btn-xs" data-proj-bulk="skel" data-pid="${p.id}" title="Set project to Skeleton">S</button>
+              <button class="btn btn-xs" data-proj-bulk="full" data-pid="${p.id}" title="${locked ? 'Preset locked' : 'Set project to Full'}">F</button>
+              <button class="btn btn-xs" data-proj-bulk="skel" data-pid="${p.id}" title="${locked ? 'Preset locked' : 'Set project to Skeleton'}">S</button>
               <button class="btn btn-xs btn-danger" data-remove-proj="${p.id}" title="Remove project">×</button>
             </div>
           </div>
-          <div class="proj-files">${rowsHtml || '<div style="padding:8px 10px;color:var(--text-dim);font-size:11.5px;">No matching files</div>'}</div>
+          <div class="proj-files">${rowsHtml || '<div style="padding:8px 10px;color:var(--text-dim);font-size:11.5px;">No active files shown</div>'}${skippedFooterHtml}</div>
         </div>
       `;
     }).join('');
@@ -3053,6 +3850,7 @@ mode: append
     const useCrlf = originalContent.includes('\r\n');
     let cur = originalContent.replace(/\r\n/g, '\n');
     let applied = 0;
+    let alreadyCount = 0;
     const errors = [];
 
     for (let hi = 0; hi < hunks.length; hi++) {
@@ -3098,15 +3896,19 @@ mode: append
         applied++;
       } else if (hits.length > 1) {
         errors.push(`Hunk #${hi + 1}: ambiguous match (${hits.length} locations)`);
+      } else if (replace && cur.includes(replace)) {
+        alreadyCount++;
       } else {
         const preview = search.split('\n')[0].trim().slice(0, 56);
         errors.push(`Hunk #${hi + 1}: SEARCH not found ("${preview}...")`);
       }
     }
 
+    const alreadyApplied = errors.length === 0 && applied === 0 && alreadyCount === hunks.length && hunks.length > 0;
     const finalContent = useCrlf ? cur.replace(/\n/g, '\r\n') : cur;
     return {
       ok: errors.length === 0 && applied > 0,
+      alreadyApplied,
       resultContent: finalContent,
       applied,
       total: hunks.length,
@@ -3234,11 +4036,28 @@ mode: append
       const firstNew = slice.find(x => x.n !== null)?.n || 1;
       const oldCnt = slice.filter(x => x.type !== 'add').length;
       const newCnt = slice.filter(x => x.type !== 'del').length;
-      htmlLines.push(`<div class="diff-line hunk">@@ -${firstOld},${oldCnt} +${firstNew},${newCnt} @@</div>`);
+      const lastOld = firstOld + Math.max(0, oldCnt - 1);
+      const lastNew = firstNew + Math.max(0, newCnt - 1);
+      const rangeLabel = (firstOld === firstNew && lastOld === lastNew)
+        ? `Lines ${firstOld}–${lastOld}`
+        : `Lines ${firstOld}–${lastOld} → ${firstNew}–${lastNew}`;
+      htmlLines.push(
+        `<div class="diff-line hunk">` +
+        `<span>${rangeLabel}</span>` +
+        `<span class="diff-hunk-raw">@@ -${firstOld},${oldCnt} +${firstNew},${newCnt} @@</span>` +
+        `</div>`
+      );
       for (const op of slice) {
         const prefixCh = op.type === 'add' ? '+' : op.type === 'del' ? '-' : ' ';
         const cls = op.type === 'add' ? 'add' : op.type === 'del' ? 'del' : '';
-        htmlLines.push(`<div class="diff-line ${cls}">${prefixCh} ${escapeHtml(op.text)}</div>`);
+        const lnNum = op.type === 'del' ? (op.o ?? '') : (op.n ?? op.o ?? '');
+        htmlLines.push(
+          `<div class="diff-line ${cls}">` +
+          `<span class="diff-ln">${lnNum}</span>` +
+          `<span class="diff-sign">${prefixCh}</span>` +
+          `<span class="diff-code">${escapeHtml(op.text)}</span>` +
+          `</div>`
+        );
       }
     }
 
@@ -3288,65 +4107,112 @@ mode: append
       p.dirty = sp.dirty;
       p.pendingDeletes = [...sp.pendingDeletes];
       p.files = sp.files.map(f => ({ ...f }));
+      refreshProjectGitignore(p);
     }
 
     renderAll();
     showToast(`Undid: ${snap.label}`);
   }
 
-  function parseAiSyncUpdates(text) {
-    const updates = [];
-    const seenFileKeys = new Set();
-    let idx = 1;
-    let m;
+  function stripConsumedRanges(str, ranges) {
+    if (!ranges.length) return str;
+    const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+    const merged = [sorted[0].slice()];
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = merged[merged.length - 1];
+      if (sorted[i][0] <= prev[1]) prev[1] = Math.max(prev[1], sorted[i][1]);
+      else merged.push(sorted[i].slice());
+    }
+    let out = '';
+    let pos = 0;
+    for (const [start, end] of merged) {
+      if (start > pos) out += str.slice(pos, start);
+      out += '\n';
+      pos = Math.max(pos, end);
+    }
+    if (pos < str.length) out += str.slice(pos);
+    return out;
+  }
 
-    // A. Architecture Notes block: ```contextstitch-notes ... ```
-    const notesRe = /```(?:contextstitch-notes|cs-notes)\s*\r?\n([\s\S]*?)```/gi;
-    while ((m = notesRe.exec(text)) !== null) {
-      let body = m[1].trim();
-      let mode = 'replace';
-      const modeM = body.match(/^mode\s*:\s*(append|replace)\s*\r?\n/i);
-      if (modeM) {
-        mode = modeM[1].toLowerCase();
-        body = body.slice(modeM[0].length).trim();
+  function extractInlineFileDirective(line) {
+    const m = String(line || '').match(/^\s*(?:(?:\/\/|#|\/\*|<!--)\s*)?FILE\s*:\s*([^\r\n*]+?)(?:\s*(?:\*\/|-->))?\s*$/i);
+    if (!m) return null;
+    return cleanCandidateToken(m[1]);
+  }
+
+  function splitPatchSections(blockBody, defaultRawPath = '') {
+    const lines = String(blockBody || '').replace(/\r\n/g, '\n').split('\n');
+    const sections = [];
+    let currentPath = defaultRawPath ? (cleanCandidateToken(defaultRawPath)?.path || '') : '';
+    let buf = [];
+    let inHunk = false;
+
+    const flush = () => {
+      const body = buf.join('\n');
+      const hunks = parseSearchReplaceHunks(body);
+      if (hunks.length > 0) {
+        sections.push({ path: currentPath, hunks });
       }
-      if (body) {
-        const curNotes = getProfile().archNotes || '';
-        const targetNotes = (mode === 'append' && curNotes.trim()) ? `${curNotes.trimEnd()}\n\n${body}` : body;
-        updates.push({
-          id: 'u_' + (idx++),
-          kind: 'notes',
-          checked: true,
-          disabled: false,
-          label: `Architecture Notes (${mode === 'append' ? 'Append' : 'Replace'})`,
-          badge: 'NOTES',
-          badgeClass: 'notes',
-          warning: null,
-          error: null,
-          oldText: curNotes,
-          newText: targetNotes,
-          preview: body,
-          data: { mode, body },
-        });
+      buf = [];
+    };
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^<<<<<<<\s*SEARCH\b/.test(trimmed)) {
+        inHunk = true;
+        buf.push(line);
+        continue;
+      }
+      if (/^>>>>>>>\s*REPLACE\b/.test(trimmed)) {
+        inHunk = false;
+        buf.push(line);
+        continue;
+      }
+      if (!inHunk) {
+        const dir = extractInlineFileDirective(line);
+        if (dir) {
+          flush();
+          currentPath = dir.path;
+          continue;
+        }
+      }
+      buf.push(line);
+    }
+    flush();
+    return sections;
+  }
+
+  function findAutoMatchFilesForHunks(hunks) {
+    const matches = [];
+    for (const p of projects) {
+      for (const f of p.files) {
+        if (f.isBinary || !f.content) continue;
+        const res = applySearchReplaceHunks(f.content, hunks);
+        if (res.ok) {
+          matches.push({ proj: p, file: f, res });
+        }
       }
     }
+    return matches;
+  }
 
-    // B. Directives: ```contextstitch-update``` (bump:, delete:, rename:, ignore:)
-    const updRe = /```(?:contextstitch-update|contextstitch-bump|cs-update|cs-bump)\s*\r?\n([\s\S]*?)```/gi;
-    while ((m = updRe.exec(text)) !== null) {
-      for (const line of m[1].split(/\r?\n/)) {
-        const t = line.trim();
-        if (!t || t.startsWith('#') || t.startsWith('//')) continue;
+  function parseDirectiveLines(blockText, updates, nextId, seenDirKeys) {
+    for (const line of String(blockText || '').split(/\r?\n/)) {
+      const t = line.trim();
+      if (!t || t.startsWith('#') || t.startsWith('//')) continue;
 
-        // bump: project -> 1.2.0
-        const bm = t.match(/^(?:bump|version)\s*:\s*([^\s->=]+)(?:\s*(?:->|=>|to|=)\s*v?([0-9A-Za-z._-]+))?/i);
-        if (bm) {
-          const proj = findProjectByNameLoose(bm[1]);
-          if (proj) {
-            const curVer = proj.version || detectProjectVersion(proj.files) || '1.0.0';
-            const nextVer = bm[2] ? bm[2].replace(/^v/i, '') : incrementPatchVersion(curVer);
+      // bump: project -> 1.2.0
+      const bm = t.match(/^(?:bump|version)\s*:\s*([^\s->=]+)(?:\s*(?:->|=>|to|=)\s*v?([0-9A-Za-z._-]+))?$/i);
+      if (bm) {
+        const proj = findProjectByNameLoose(bm[1]);
+        if (proj) {
+          const curVer = proj.version || detectProjectVersion(proj.files) || '1.0.0';
+          const nextVer = bm[2] ? bm[2].replace(/^v/i, '') : incrementPatchVersion(curVer);
+          const dk = `bump:${proj.id}:${nextVer}`;
+          if (!seenDirKeys.has(dk)) {
+            seenDirKeys.add(dk);
             updates.push({
-              id: 'u_' + (idx++),
+              id: nextId(),
               kind: 'bump',
               checked: true,
               disabled: false,
@@ -3355,23 +4221,27 @@ mode: append
               badgeClass: 'bump',
               warning: null,
               error: null,
-              preview: `Project: ${proj.name}\nCurrent version: v${curVer}\nTarget version: v${nextVer}\n\nUpdates manifest.json / package.json and EXT_VERSION / VERSION constants.`,
+              preview: `Project: ${proj.name}\nCurrent version: v${curVer}\nTarget version: v${nextVer}\n\nUpdates manifest.json / package.json / pyproject.toml and EXT_VERSION / __version__ / VERSION constants.`,
               data: { projId: proj.id, projName: proj.name, targetVersion: nextVer },
             });
           }
-          continue;
         }
+        continue;
+      }
 
-        // delete: project/path.js
-        const dm = t.match(/^(?:delete|rm|remove)\s*:\s*(.+)$/i);
-        if (dm) {
-          const cleaned = cleanCandidateToken(dm[1]);
-          if (cleaned) {
-            const hits = resolveCandidateFiles(cleaned.path);
-            if (hits.length === 1) {
-              const hit = hits[0];
+      // delete: project/path.js
+      const dm = t.match(/^(?:delete|rm|remove)\s*:\s*(.+)$/i);
+      if (dm) {
+        const cleaned = cleanCandidateToken(dm[1]);
+        if (cleaned) {
+          const hits = resolveCandidateFiles(cleaned.path);
+          if (hits.length === 1) {
+            const hit = hits[0];
+            const dk = `del:${hit.proj.id}:${hit.file.path}`;
+            if (!seenDirKeys.has(dk)) {
+              seenDirKeys.add(dk);
               updates.push({
-                id: 'u_' + (idx++),
+                id: nextId(),
                 kind: 'delete',
                 checked: true,
                 disabled: false,
@@ -3385,26 +4255,30 @@ mode: append
               });
             }
           }
-          continue;
         }
+        continue;
+      }
 
-        // rename: project/old.js -> project/new.js
-        const rm = t.match(/^(?:rename|mv|move)\s*:\s*(.+?)\s*(?:->|=>|to)\s*(.+)$/i);
-        if (rm) {
-          const srcClean = cleanCandidateToken(rm[1]);
-          const dstClean = cleanCandidateToken(rm[2]);
-          if (srcClean && dstClean) {
-            const hits = resolveCandidateFiles(srcClean.path);
-            if (hits.length === 1) {
-              const hit = hits[0];
-              let newRel = dstClean.path;
-              const prefix = hit.proj.name.toLowerCase() + '/';
-              if (newRel.toLowerCase().startsWith(prefix)) {
-                newRel = newRel.slice(hit.proj.name.length + 1);
-              }
-              if (newRel && newRel !== hit.file.path) {
+      // rename: project/old.js -> project/new.js
+      const rm = t.match(/^(?:rename|mv|move)\s*:\s*(.+?)\s*(?:->|=>|to)\s*(.+)$/i);
+      if (rm) {
+        const srcClean = cleanCandidateToken(rm[1]);
+        const dstClean = cleanCandidateToken(rm[2]);
+        if (srcClean && dstClean) {
+          const hits = resolveCandidateFiles(srcClean.path);
+          if (hits.length === 1) {
+            const hit = hits[0];
+            let newRel = dstClean.path;
+            const prefix = hit.proj.name.toLowerCase() + '/';
+            if (newRel.toLowerCase().startsWith(prefix)) {
+              newRel = newRel.slice(hit.proj.name.length + 1);
+            }
+            if (newRel && newRel !== hit.file.path) {
+              const dk = `ren:${hit.proj.id}:${hit.file.path}->${newRel}`;
+              if (!seenDirKeys.has(dk)) {
+                seenDirKeys.add(dk);
                 updates.push({
-                  id: 'u_' + (idx++),
+                  id: nextId(),
                   kind: 'rename',
                   checked: true,
                   disabled: false,
@@ -3419,16 +4293,20 @@ mode: append
               }
             }
           }
-          continue;
         }
+        continue;
+      }
 
-        // ignore: pattern/
-        const im = t.match(/^ignore\s*:\s*(.+)$/i);
-        if (im) {
-          const pat = im[1].trim().replace(/^["'`]+|["'`]+$/g, '');
-          if (pat) {
+      // ignore: pattern/
+      const im = t.match(/^ignore\s*:\s*(.+)$/i);
+      if (im) {
+        const pat = im[1].trim().replace(/^["'`]+|["'`]+$/g, '');
+        if (pat) {
+          const dk = `ign:${pat.toLowerCase()}`;
+          if (!seenDirKeys.has(dk)) {
+            seenDirKeys.add(dk);
             updates.push({
-              id: 'u_' + (idx++),
+              id: nextId(),
               kind: 'ignore',
               checked: true,
               disabled: false,
@@ -3441,63 +4319,267 @@ mode: append
               data: { pattern: pat },
             });
           }
-          continue;
         }
+        continue;
       }
     }
+  }
 
-    // C. Surgical SEARCH/REPLACE patches: ```contextstitch-patch project/path.js ... ```
-    const patchRe = /```(?:contextstitch-patch|cs-patch)\s+([^\r\n`]+)\r?\n([\s\S]*?)```/gi;
-    while ((m = patchRe.exec(text)) !== null) {
-      const cleaned = cleanCandidateToken(m[1]);
-      if (!cleaned) continue;
-      const hunks = parseSearchReplaceHunks(m[2]);
-      if (!hunks.length) continue;
+  function parseAiSyncUpdates(rawText) {
+    const text = String(rawText || '').replace(/\r\n/g, '\n');
+    const updates = [];
+    const seenFileKeys = new Set();
+    const seenDirKeys = new Set();
+    const consumedSpans = [];
+    let idx = 1;
+    const nextId = () => 'u_' + (idx++);
+    let m;
 
-      const hits = resolveCandidateFiles(cleaned.path);
+    const pushPatchForTarget = (targetPath, hunks, { autoMatched = false } = {}) => {
+      if (!hunks.length) return;
+      const hits = resolveCandidateFiles(targetPath);
       if (hits.length === 1) {
         const hit = hits[0];
+        const canonKey = `${hit.proj.name}/${hit.file.path}`.toLowerCase();
+        // Merge multiple patch sections targeting the same file in one paste
+        const existingItem = updates.find(u => u.kind === 'patch' && u.data && `${u.data.projName}/${u.data.relPath}`.toLowerCase() === canonKey);
+        if (existingItem) {
+          existingItem.data.hunks.push(...hunks);
+          const res = applySearchReplaceHunks(hit.file.content, existingItem.data.hunks);
+          existingItem.checked = res.ok;
+          existingItem.disabled = !res.ok;
+          existingItem.label = `${hit.proj.name}/${hit.file.path} (${res.applied}/${res.total} hunk${res.total > 1 ? 's' : ''})`;
+          existingItem.badge = res.ok ? (existingItem.autoMatched ? 'AUTO PATCH' : 'PATCH') : 'MISMATCH';
+          existingItem.badgeClass = res.ok ? (existingItem.autoMatched ? 'auto' : 'patch') : 'err';
+          existingItem.error = res.ok ? null : res.errors.join('\n');
+          existingItem.newText = res.resultContent;
+          existingItem.preview = res.ok ? res.resultContent : `Patch failed to match cleanly:\n${res.errors.join('\n')}`;
+          existingItem.data.patchedContent = res.resultContent;
+          return;
+        }
+
         const res = applySearchReplaceHunks(hit.file.content, hunks);
-        seenFileKeys.add(`${hit.proj.name}/${hit.file.path}`.toLowerCase());
+        seenFileKeys.add(canonKey);
+        const isAlready = Boolean(res.alreadyApplied);
         updates.push({
-          id: 'u_' + (idx++),
+          id: nextId(),
           kind: 'patch',
+          autoMatched,
+          applied: isAlready,
           checked: res.ok,
           disabled: !res.ok,
-          label: `${hit.proj.name}/${hit.file.path} (${res.applied}/${res.total} hunk${res.total > 1 ? 's' : ''})`,
-          badge: res.ok ? 'PATCH' : 'MISMATCH',
-          badgeClass: res.ok ? 'patch' : 'err',
-          warning: null,
-          error: res.ok ? null : res.errors.join('\n'),
+          label: isAlready
+            ? `${hit.proj.name}/${hit.file.path} (already applied)`
+            : `${hit.proj.name}/${hit.file.path} (${res.applied}/${res.total} hunk${res.total > 1 ? 's' : ''})`,
+          badge: isAlready ? 'APPLIED ✓' : (res.ok ? (autoMatched ? 'AUTO PATCH' : 'PATCH') : 'MISMATCH'),
+          badgeClass: isAlready ? 'applied' : (res.ok ? (autoMatched ? 'auto' : 'patch') : 'err'),
+          warning: (!isAlready && autoMatched) ? 'Auto-matched bare SEARCH/REPLACE block (no FILE: header) to this file — double-check the diff before applying.' : null,
+          error: (res.ok || isAlready) ? null : res.errors.join('\n'),
           oldText: hit.file.content,
           newText: res.resultContent,
-          preview: res.ok ? res.resultContent : `Patch failed to match cleanly:\n${res.errors.join('\n')}`,
+          preview: (res.ok || isAlready) ? res.resultContent : `Patch failed to match cleanly:\n${res.errors.join('\n')}`,
           data: {
             projId: hit.proj.id,
             projName: hit.proj.name,
             relPath: hit.file.path,
-            hunks,
+            hunks: [...hunks],
             patchedContent: res.resultContent,
           },
         });
       } else {
         updates.push({
-          id: 'u_' + (idx++),
+          id: nextId(),
           kind: 'patch',
           checked: false,
           disabled: true,
-          label: `${cleaned.path} (file not found)`,
+          label: `${targetPath} (${hits.length > 1 ? 'ambiguous path' : 'file not found'})`,
           badge: 'MISMATCH',
           badgeClass: 'err',
           warning: null,
           error: hits.length > 1
-            ? `Ambiguous path "${cleaned.path}" matched ${hits.length} files — specify project/path.`
-            : `Target file "${cleaned.path}" is not loaded in the workspace.`,
+            ? `Ambiguous path "${targetPath}" matched ${hits.length} files — specify project/path.`
+            : (projects.length === 0
+                ? 'No projects are loaded yet — drop your project folder or .zip on the left first.'
+                : `Target file "${targetPath}" is not loaded in the workspace.`),
           oldText: '',
           newText: '',
-          preview: `Cannot apply patch: "${cleaned.path}" not found.`,
+          preview: `Cannot apply patch: "${targetPath}" not found.`,
           data: null,
         });
+      }
+    };
+
+    const pushBareHunksAuto = (hunks) => {
+      if (!hunks.length) return;
+      if (projects.length === 0) {
+        updates.push({
+          id: nextId(),
+          kind: 'patch',
+          checked: false,
+          disabled: true,
+          label: `Bare patch (${hunks.length} hunk${hunks.length > 1 ? 's' : ''}) — workspace empty`,
+          badge: 'NO PROJECT',
+          badgeClass: 'err',
+          warning: null,
+          error: 'Detected SEARCH/REPLACE patch, but no projects are loaded. Drop your project folder or .zip on the left panel first.',
+          oldText: '',
+          newText: '',
+          preview: 'Drop a project folder or .zip on the left panel so ContextStitch can match and apply this patch.',
+          data: null,
+        });
+        return;
+      }
+
+      // Fast path: check if ALL hunks together match a single file cleanly
+      const allMatches = findAutoMatchFilesForHunks(hunks);
+      if (allMatches.length === 1) {
+        const hit = allMatches[0];
+        pushPatchForTarget(`${hit.proj.name}/${hit.file.path}`, hunks, { autoMatched: true });
+        return;
+      }
+
+      // Otherwise resolve hunk-by-hunk so multi-file bare pastes still auto-match per file!
+      const groupedByFile = new Map();
+      const unresolved = [];
+
+      for (const hunk of hunks) {
+        const hits = findAutoMatchFilesForHunks([hunk]);
+        if (hits.length === 1) {
+          const hit = hits[0];
+          const key = `${hit.proj.name}/${hit.file.path}`;
+          if (!groupedByFile.has(key)) groupedByFile.set(key, []);
+          groupedByFile.get(key).push(hunk);
+        } else if (hits.length > 1) {
+          const previewLine = hunk.search.split('\n')[0].trim().slice(0, 44);
+          updates.push({
+            id: nextId(),
+            kind: 'patch',
+            autoMatched: true,
+            checked: false,
+            disabled: true,
+            label: `Pick target file for "${previewLine}..."`,
+            badge: 'PICK FILE',
+            badgeClass: 'warn',
+            warning: `Bare SEARCH/REPLACE block matched ${hits.length} loaded files — choose the target file from the dropdown to inspect its diff.`,
+            error: null,
+            oldText: '',
+            newText: '',
+            preview: `Matched ${hits.length} files:\n` + hits.map(h => `  - ${h.proj.name}/${h.file.path}`).join('\n'),
+            ambiguousCandidates: hits.map(h => ({
+              projId: h.proj.id,
+              projName: h.proj.name,
+              relPath: h.file.path,
+            })),
+            data: { hunks: [hunk] },
+          });
+        } else {
+          unresolved.push(hunk);
+        }
+      }
+
+      for (const [targetPath, fileHunks] of groupedByFile.entries()) {
+        pushPatchForTarget(targetPath, fileHunks, { autoMatched: true });
+      }
+
+      if (unresolved.length > 0) {
+        const snippet = unresolved[0].search.split('\n')[0].trim().slice(0, 56);
+        updates.push({
+          id: nextId(),
+          kind: 'patch',
+          checked: false,
+          disabled: true,
+          label: `Unmatched bare patch (${unresolved.length} hunk${unresolved.length > 1 ? 's' : ''})`,
+          badge: 'MISMATCH',
+          badgeClass: 'err',
+          warning: null,
+          error: `Detected SEARCH/REPLACE without a FILE: header, and "${snippet}..." did not match any loaded file. Copy the ENTIRE AI reply, or put "FILE: project/path" on line 1.`,
+          oldText: '',
+          newText: '',
+          preview: `Could not auto-match SEARCH snippet:\n\n${unresolved[0].search}`,
+          data: null,
+        });
+      }
+    };
+
+    const pushNotesUpdate = (rawBody, defaultMode = 'replace') => {
+      let body = String(rawBody || '').trim();
+      let mode = defaultMode;
+      const headM = body.match(/^(?:NOTES|ARCHITECTURE\s+NOTES|MODE)\s*:\s*(append|replace)?[ \t]*\n/i);
+      if (headM) {
+        if (headM[1]) mode = headM[1].toLowerCase();
+        body = body.slice(headM[0].length).trim();
+      }
+      if (!body) return false;
+      const curNotes = getProfile().archNotes || '';
+      const targetNotes = (mode === 'append' && curNotes.trim()) ? `${curNotes.trimEnd()}\n\n${body}` : body;
+      updates.push({
+        id: nextId(),
+        kind: 'notes',
+        checked: true,
+        disabled: false,
+        label: `Architecture Notes (${mode === 'append' ? 'Append' : 'Replace'})`,
+        badge: 'NOTES',
+        badgeClass: 'notes',
+        warning: null,
+        error: null,
+        oldText: curNotes,
+        newText: targetNotes,
+        preview: body,
+        data: { mode, body },
+      });
+      return true;
+    };
+
+    // A. Architecture Notes block: ```contextstitch-notes ... ```
+    const notesRe = /```(?:contextstitch-notes|cs-notes)\s*\n([\s\S]*?)```/gi;
+    while ((m = notesRe.exec(text)) !== null) {
+      consumedSpans.push([m.index, m.index + m[0].length]);
+      pushNotesUpdate(m[1], 'replace');
+    }
+
+    // B. Directives: ```contextstitch-update``` (bump:, delete:, rename:, ignore:)
+    const updRe = /```(?:contextstitch-update|contextstitch-bump|cs-update|cs-bump)\s*\n([\s\S]*?)```/gi;
+    while ((m = updRe.exec(text)) !== null) {
+      consumedSpans.push([m.index, m.index + m[0].length]);
+      parseDirectiveLines(m[1], updates, nextId, seenDirKeys);
+    }
+
+    // C1. Fenced Surgical Patches: ```contextstitch-patch [optional path] ... ```
+    const patchFenceRe = /```(?:contextstitch-patch|cs-patch)(?:[ \t]+([^\n`]+))?[ \t]*\n([\s\S]*?)```/gi;
+    while ((m = patchFenceRe.exec(text)) !== null) {
+      consumedSpans.push([m.index, m.index + m[0].length]);
+      const fencePath = (m[1] || '').trim();
+      const sections = splitPatchSections(m[2], fencePath);
+      for (const sec of sections) {
+        if (sec.path) pushPatchForTarget(sec.path, sec.hunks, { autoMatched: false });
+        else pushBareHunksAuto(sec.hunks);
+      }
+    }
+
+    // C2. Headed patch blocks: ### `project/path` \n ```[lang] \n <<<<<<< SEARCH ... ```
+    const headedPatchRe = /(?:^|\n)#{2,4}\s+`([^`\n]+)`[^\n]*\n```[A-Za-z0-9_+-]*[ \t]*\n([\s\S]*?)```/g;
+    while ((m = headedPatchRe.exec(text)) !== null) {
+      if (!m[2].includes('<<<<<<<') || !m[2].includes('>>>>>>>')) continue;
+      consumedSpans.push([m.index, m.index + m[0].length]);
+      const sections = splitPatchSections(m[2], m[1]);
+      for (const sec of sections) {
+        if (sec.path) pushPatchForTarget(sec.path, sec.hunks, { autoMatched: false });
+        else pushBareHunksAuto(sec.hunks);
+      }
+    }
+
+    // C3. Any generic fenced block containing FILE: + SEARCH/REPLACE OR bare SEARCH/REPLACE
+    const genericPatchFenceRe = /```(?!contextstitch-|cs-)[A-Za-z0-9_+-]*[ \t]*\n([\s\S]*?)```/gi;
+    while ((m = genericPatchFenceRe.exec(text)) !== null) {
+      const start = m.index;
+      const end = m.index + m[0].length;
+      if (consumedSpans.some(([a, b]) => start >= a && end <= b)) continue;
+      if (!m[1].includes('<<<<<<<') || !m[1].includes('>>>>>>>')) continue;
+      consumedSpans.push([start, end]);
+      const sections = splitPatchSections(m[1], '');
+      for (const sec of sections) {
+        if (sec.path) pushPatchForTarget(sec.path, sec.hunks, { autoMatched: false });
+        else pushBareHunksAuto(sec.hunks);
       }
     }
 
@@ -3518,9 +4600,9 @@ mode: append
 
         const risk = inspectFullFileRisk(hit.file.content, codeBody);
         updates.push({
-          id: 'u_' + (idx++),
+          id: nextId(),
           kind: 'file',
-          checked: !risk, // Uncheck risky/stubbed overwrites by default for safety!
+          checked: !risk,
           disabled: false,
           label: `${hit.proj.name}/${hit.file.path}`,
           badge: risk ? '⚠ WARN' : 'UPDATE',
@@ -3549,7 +4631,7 @@ mode: append
 
           const risk = existing ? inspectFullFileRisk(existing.content, codeBody) : null;
           updates.push({
-            id: 'u_' + (idx++),
+            id: nextId(),
             kind: 'file',
             checked: !risk,
             disabled: false,
@@ -3567,23 +4649,85 @@ mode: append
       }
     }
 
-    // D1. Explicit ```contextstitch-file project/path.js ... ``` blocks
-    const csFileRe = /```(?:contextstitch-file|cs-file)\s+([^\r\n`]+)\r?\n([\s\S]*?)```/gi;
+    // D1. Explicit ```contextstitch-file [optional path] ... ``` (also supports line 1 `FILE: path`)
+    const csFileRe = /```(?:contextstitch-file|cs-file)(?:[ \t]+([^\n`]+))?[ \t]*\n([\s\S]*?)```/gi;
     while ((m = csFileRe.exec(text)) !== null) {
-      pushFileUpdate(m[1], m[2].replace(/\r?\n$/, ''));
+      consumedSpans.push([m.index, m.index + m[0].length]);
+      let targetPath = (m[1] || '').trim();
+      let body = m[2].replace(/\n$/, '');
+      if (!targetPath) {
+        const nlIdx = body.indexOf('\n');
+        const firstLine = nlIdx === -1 ? body : body.slice(0, nlIdx);
+        const dir = extractInlineFileDirective(firstLine);
+        if (dir) {
+          targetPath = dir.path;
+          body = nlIdx === -1 ? '' : body.slice(nlIdx + 1);
+        }
+      }
+      if (targetPath) pushFileUpdate(targetPath, body);
     }
 
     // D2. Standard headed file blocks: ### `project/path.js` \n ```ext \n ... ```
-    const headedFileRe = /(?:^|\r?\n)#{2,4}\s+`([^`\r\n]+\/[^`\r\n]+)`[^\r\n]*\r?\n```[A-Za-z0-9_+-]*\r?\n([\s\S]*?)```/g;
+    const headedFileRe = /(?:^|\n)#{2,4}\s+`([^`\n]+\/[^`\n]+)`[^\n]*\n```[A-Za-z0-9_+-]*[ \t]*\n([\s\S]*?)```/g;
     while ((m = headedFileRe.exec(text)) !== null) {
-      pushFileUpdate(m[1], m[2].replace(/\r?\n$/, ''));
+      const start = m.index;
+      const end = m.index + m[0].length;
+      if (consumedSpans.some(([a, b]) => start >= a && end <= b)) continue;
+      if (m[2].includes('<<<<<<<') && m[2].includes('>>>>>>>')) continue;
+      consumedSpans.push([start, end]);
+      pushFileUpdate(m[1], m[2].replace(/\n$/, ''));
     }
 
-    // D3. Fenced blocks with `// file: project/path.js` or `# file: project/path.py` on line 1
-    const markerFileRe = /```(?!contextstitch-|cs-)[A-Za-z0-9_+-]*\r?\n[ \t]*(?:\/\/|#|\/\*)\s*file:\s*([^\r\n*]+?)(?:\s*\*\/)?\r?\n([\s\S]*?)```/gi;
+    // D3. Fenced blocks with `// file: project/path.js`, `# file: ...`, or `FILE: ...` on line 1
+    const markerFileRe = /```(?!contextstitch-|cs-)[A-Za-z0-9_+-]*[ \t]*\n([ \t]*(?:(?:\/\/|#|\/\*|<!--)\s*)?file\s*:\s*[^\n*]+?(?:\s*(?:\*\/|-->))?)\n([\s\S]*?)```/gi;
     while ((m = markerFileRe.exec(text)) !== null) {
-      pushFileUpdate(m[1], m[2].replace(/\r?\n$/, ''));
+      const start = m.index;
+      const end = m.index + m[0].length;
+      if (consumedSpans.some(([a, b]) => start >= a && end <= b)) continue;
+      if (m[2].includes('<<<<<<<') && m[2].includes('>>>>>>>')) continue;
+      const dir = extractInlineFileDirective(m[1]);
+      if (dir) {
+        consumedSpans.push([start, end]);
+        pushFileUpdate(dir.path, m[2].replace(/\n$/, ''));
+      }
     }
+
+    // E. Unfenced / "Copy Code" fallbacks on remaining text
+    const remaining = stripConsumedRanges(text, consumedSpans);
+
+    // E1. Unfenced SEARCH/REPLACE patches (with FILE: headers OR completely bare!)
+    if (remaining.includes('<<<<<<<') && remaining.includes('>>>>>>>')) {
+      const sections = splitPatchSections(remaining, '');
+      for (const sec of sections) {
+        if (sec.path) pushPatchForTarget(sec.path, sec.hunks, { autoMatched: false });
+        else pushBareHunksAuto(sec.hunks);
+      }
+    } else if (updates.length === 0) {
+      const remTrim = remaining.trim();
+      const firstNl = remTrim.indexOf('\n');
+      if (firstNl > 0) {
+        const firstLine = remTrim.slice(0, firstNl).trim();
+        // E2a. Copy-button-proof unfenced Architecture Notes (`NOTES: replace`, `NOTES: append`, `mode: append`, or `# ... Architecture / Contract`)
+        const explicitNotesHead = /^(?:NOTES|ARCHITECTURE\s+NOTES|MODE)\s*:\s*(?:append|replace)?\s*$/i.test(firstLine);
+        const looksLikeArchDoc = !remTrim.includes('```') &&
+          /^#\s+.*\b(?:architecture|contract|shared\s+contract|context\s+notes|mimari|kontrat)\b/i.test(firstLine) &&
+          /\n##\s+/.test(remTrim);
+        if (explicitNotesHead || looksLikeArchDoc) {
+          pushNotesUpdate(remTrim, 'replace');
+        } else {
+          // E2b. Unfenced full-file paste starting with `FILE: project/path` or `// file: project/path`
+          const dir = extractInlineFileDirective(firstLine);
+          if (dir) {
+            const restBody = remTrim.slice(firstNl + 1);
+            if (restBody.trim()) pushFileUpdate(dir.path, restBody);
+          }
+        }
+      }
+    }
+
+    // E3. Unfenced workspace directives (bump:, rename:, delete:, ignore:)
+    const remNoPatches = remaining.replace(/<<<<<<<\s*SEARCH[\s\S]*?>>>>>>>\s*REPLACE/g, '');
+    parseDirectiveLines(remNoPatches, updates, nextId, seenDirKeys);
 
     return updates;
   }
@@ -3603,10 +4747,12 @@ mode: append
     selectedSyncIdx = syncUpdates.length > 0 ? 0 : -1;
 
     const textForRequests = text
-      .replace(/```(?:contextstitch-notes|cs-notes|contextstitch-update|contextstitch-bump|cs-update|cs-bump|contextstitch-file|cs-file|contextstitch-patch|cs-patch)[^\r\n]*\r?\n[\s\S]*?```/gi, '');
+      .replace(/\r\n/g, '\n')
+      .replace(/```(?:contextstitch-notes|cs-notes|contextstitch-update|contextstitch-bump|cs-update|cs-bump|contextstitch-file|cs-file|contextstitch-patch|cs-patch)[^\n]*\n[\s\S]*?```/gi, '')
+      .replace(/<<<<<<<\s*SEARCH[\s\S]*?>>>>>>>\s*REPLACE/g, '');
 
     const fencedBlocks = [];
-    const fenceRe = /```(?:contextstitch-request|cs-request|files)\s*\r?\n([\s\S]*?)```/gi;
+    const fenceRe = /```(?:contextstitch-request|cs-request|files)\s*\n([\s\S]*?)```/gi;
     let m;
     while ((m = fenceRe.exec(textForRequests)) !== null) {
       fencedBlocks.push(m[1]);
@@ -3617,7 +4763,7 @@ mode: append
 
     if (strictMode) {
       for (const blk of fencedBlocks) {
-        for (const line of blk.split(/\r?\n/)) {
+        for (const line of blk.split('\n')) {
           const trimmed = line.trim();
           if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) continue;
           const parsed = cleanCandidateToken(trimmed);
@@ -3636,14 +4782,15 @@ mode: append
         }
       };
 
-      const btRe = /`([^`\r\n]{2,220})`/g;
+      const btRe = /`([^`\n]{2,220})`/g;
       while ((m = btRe.exec(textForRequests)) !== null) {
         pushIfValid(m[1]);
       }
 
-      for (const line of textForRequests.split(/\r?\n/)) {
+      for (const line of textForRequests.split('\n')) {
         const t = line.trim();
         if (!t || t.startsWith('```')) continue;
+        if (extractInlineFileDirective(t)) continue;
         const whole = cleanCandidateToken(t);
         if (whole && !/\s/.test(whole.path)) {
           pushIfValid(t);
@@ -3694,6 +4841,41 @@ mode: append
     renderRequestPanel();
   }
 
+  function assignAmbiguousPatchTarget(syncIdx, value) {
+    const u = syncUpdates[syncIdx];
+    if (!u || !u.ambiguousCandidates || !u.data?.hunks) return;
+    if (!value) return;
+    const [projId, ...rest] = value.split('::');
+    const relPath = rest.join('::');
+    const proj = projects.find(p => p.id === projId);
+    const file = proj?.files.find(f => f.path === relPath);
+    if (!proj || !file) return;
+
+    const res = applySearchReplaceHunks(file.content, u.data.hunks);
+    u.checked = res.ok;
+    u.disabled = !res.ok;
+    u.selectedTargetVal = value;
+    u.label = `${proj.name}/${file.path} (${res.applied}/${res.total} hunk${res.total > 1 ? 's' : ''})`;
+    u.badge = res.ok ? 'AUTO PATCH' : 'MISMATCH';
+    u.badgeClass = res.ok ? 'auto' : 'err';
+    u.warning = res.ok ? 'Target selected manually for bare SEARCH/REPLACE block — review diff before applying.' : null;
+    u.error = res.ok ? null : res.errors.join('\n');
+    u.oldText = file.content;
+    u.newText = res.resultContent;
+    u.preview = res.ok ? res.resultContent : `Patch failed:\n${res.errors.join('\n')}`;
+    u.data = {
+      projId: proj.id,
+      projName: proj.name,
+      relPath: file.path,
+      hunks: u.data.hunks,
+      patchedContent: res.resultContent,
+    };
+    selectedSyncIdx = syncIdx;
+    previewAsRaw = false;
+    renderSyncPanel();
+    renderRequestPanel();
+  }
+
   function applySelectedSyncUpdates() {
     const selected = syncUpdates.filter(u => u.checked && !u.disabled);
     if (!selected.length) return;
@@ -3708,9 +4890,11 @@ mode: append
     let appliedDeletes = 0;
     let appliedRenames = 0;
     let appliedIgnores = 0;
+    const appliedItems = [];
     const te = new TextEncoder();
 
     for (const u of selected) {
+      let didApplyThis = false;
       if (u.kind === 'notes') {
         const prof = getProfile();
         if (u.data.mode === 'append' && prof.archNotes?.trim()) {
@@ -3721,6 +4905,7 @@ mode: append
         $('archNotes').value = prof.archNotes;
         saveStore();
         appliedNotes++;
+        didApplyThis = true;
       } else if (u.kind === 'patch' && u.data) {
         const proj = projects.find(p => p.id === u.data.projId);
         const existing = proj?.files.find(f => f.path === u.data.relPath);
@@ -3738,6 +4923,7 @@ mode: append
         proj.version = detectProjectVersion(proj.files) || proj.version;
         proj.dirty = true;
         appliedPatches++;
+        didApplyThis = true;
       } else if (u.kind === 'file' && u.data) {
         const proj = projects.find(p => p.id === u.data.projId);
         if (!proj) continue;
@@ -3775,6 +4961,7 @@ mode: append
         proj.version = detectProjectVersion(proj.files) || proj.version;
         proj.dirty = true;
         appliedFiles++;
+        didApplyThis = true;
       } else if (u.kind === 'delete' && u.data) {
         const proj = projects.find(p => p.id === u.data.projId);
         if (!proj) continue;
@@ -3785,6 +4972,7 @@ mode: append
           proj.pendingDeletes.push(u.data.relPath);
           proj.dirty = true;
           appliedDeletes++;
+          didApplyThis = true;
         }
       } else if (u.kind === 'rename' && u.data) {
         const proj = projects.find(p => p.id === u.data.projId);
@@ -3801,6 +4989,7 @@ mode: append
         proj.files.sort((a, b) => a.path.localeCompare(b.path));
         proj.dirty = true;
         appliedRenames++;
+        didApplyThis = true;
       } else if (u.kind === 'ignore' && u.data) {
         const prof = getProfile();
         const curLines = String(prof.ignorePatterns ?? DEFAULT_IGNORES).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -3811,11 +5000,23 @@ mode: append
         }
         applyActiveProfileToProjects({ respectPathModes: false });
         appliedIgnores++;
+        didApplyThis = true;
       } else if (u.kind === 'bump' && u.data) {
         const proj = projects.find(p => p.id === u.data.projId);
         if (!proj) continue;
         bumpProjectVersion(proj, u.data.targetVersion);
         appliedBumps++;
+        didApplyThis = true;
+      }
+
+      if (didApplyThis) {
+        u.applied = true;
+        u.checked = false;
+        u.disabled = true;
+        u.badge = 'APPLIED ✓';
+        u.badgeClass = 'applied';
+        u.warning = null;
+        appliedItems.push(u);
       }
     }
 
@@ -3828,11 +5029,26 @@ mode: append
     if (appliedIgnores) parts.push(`${appliedIgnores} ignore rule(s)`);
     if (appliedNotes) parts.push(`Architecture Notes`);
 
+    if (appliedItems.length === 0) {
+      undoStack.pop();
+      showToast('Nothing applied — items may already be applied');
+      renderSyncPanel();
+      return;
+    }
+
+    const dirtyLiveCnt = projects.filter(p => p.dirty && p.dirHandle).length;
+    const dirtyCnt = projects.filter(p => p.dirty).length;
+    const nextStepHint = dirtyLiveCnt > 0
+      ? ' — click Save to Folder to write to disk'
+      : (dirtyCnt > 0 ? ' — click Download Updated .zip to export' : '');
+
+    for (const p of projects) refreshProjectGitignore(p);
     renderTree();
     renderOutputAndStats();
+    renderSyncDetectBar($('reqInput').value);
     renderSyncPanel();
     renderSyncPreview();
-    showToast(parts.length ? `Applied ${parts.join(', ')}` : 'Nothing applied');
+    showToast(`Applied ${parts.join(', ')}${nextStepHint}`);
   }
 
   function generateFocusedMarkdown() {
@@ -3841,7 +5057,7 @@ mode: append
 
     const parts = [];
     parts.push(`# Focused Full Context (${store.activeProfile})`);
-    parts.push(`> Generated locally with ContextStitch v1.5.0 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
+    parts.push(`> Generated locally with ContextStitch v1.6.3 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
 
     for (const it of active) {
       const ext = getExt(it.file.path) || 'text';
@@ -3849,7 +5065,8 @@ mode: append
       const label = sliced.sliced
         ? `full lines ${sliced.s}–${sliced.e} of ${sliced.totalLines}`
         : `full • ${sliced.totalLines} lines`;
-      parts.push(`### \`${it.projName}/${it.file.path}\` (${label})\n\`\`\`${ext}\n${sliced.text}\n\`\`\`\n`);
+      const fence = getSafeFence(sliced.text);
+      parts.push(`### \`${it.projName}/${it.file.path}\` (${label})\n${fence}${ext}\n${sliced.text}\n${fence}\n`);
     }
     return parts.join('\n');
   }
@@ -3875,9 +5092,13 @@ mode: append
     const titleEl = $('reqPreviewTitle');
     const metaEl = $('reqPreviewMeta');
     const toggleBtn = $('btnToggleDiffMode');
+    const focusBtn = $('btnShowFocusPreview');
 
     const u = (selectedSyncIdx >= 0 && syncUpdates[selectedSyncIdx]) ? syncUpdates[selectedSyncIdx] : null;
     const canDiff = u && (u.kind === 'file' || u.kind === 'patch' || u.kind === 'notes');
+    if (focusBtn) {
+      focusBtn.style.display = (u && lastFocusMd) ? 'inline-flex' : 'none';
+    }
 
     if (u && canDiff && !previewAsRaw) {
       diffEl.classList.add('active');
@@ -3889,13 +5110,23 @@ mode: append
       let bannerHtml = '';
       if (u.error) {
         bannerHtml = `<div class="diff-banner err"><b>Patch Mismatch:</b> ${escapeHtml(u.error).replace(/\n/g, '<br/>')}</div>`;
+      } else if (u.applied) {
+        const hasLive = projects.some(p => p.dirty && p.dirHandle);
+        const exportHint = hasLive
+          ? 'Click <b>Save to Folder</b> above to write changes to disk (or <b>↩ Undo</b> to revert).'
+          : 'Changes are applied in browser memory — click <b>Download Updated .zip</b> above to export (or <b>↩ Undo</b> to revert).';
+        bannerHtml = `<div class="diff-banner ok"><b>✓ Applied:</b> ${exportHint}</div>`;
       } else if (u.warning) {
-        bannerHtml = `<div class="diff-banner warn"><b>⚠ Truncation Guard:</b> ${escapeHtml(u.warning)}. Unchecked by default — inspect carefully before checking &amp; applying.</div>`;
+        const warnPrefix = u.autoMatched ? 'Auto-Matched Patch:' : '⚠ Truncation Guard:';
+        bannerHtml = `<div class="diff-banner warn"><b>${warnPrefix}</b> ${escapeHtml(u.warning)}</div>`;
       }
 
       if (u.error) {
         diffEl.innerHTML = bannerHtml;
         metaEl.textContent = 'mismatch';
+      } else if (u.ambiguousCandidates && !u.data?.projId) {
+        diffEl.innerHTML = bannerHtml + `<div class="diff-line" style="padding:10px 12px;">Select a target file from the dropdown above to compute and inspect the diff.</div>`;
+        metaEl.textContent = 'pick file';
       } else {
         const diff = computeUnifiedDiff(u.oldText || '', u.newText || '', 3);
         diffEl.innerHTML = bannerHtml + diff.html;
@@ -3923,6 +5154,87 @@ mode: append
     }
   }
 
+  function renderSyncDetectBar(rawInput) {
+    const bar = $('syncDetectBar');
+    const chipsEl = $('syncDetectChips');
+    const noteEl = $('syncSafetyNote');
+    if (!bar || !chipsEl) return;
+
+    const text = String(rawInput || '').trim();
+    const dirtyProjects = projects.filter(p => p.dirty);
+
+    const dirtyLiveProjects = dirtyProjects.filter(p => p.dirHandle);
+
+    if (!text) {
+      bar.classList.remove('is-diag');
+      bar.classList.toggle('is-ready-export', dirtyProjects.length > 0);
+      if (dirtyLiveProjects.length > 0) {
+        chipsEl.innerHTML = `<span class="detect-chip req">✓ Ready to Save</span><span>${dirtyLiveProjects.length} live folder(s) modified — click <b>Save to Folder</b>.</span>`;
+        noteEl.textContent = 'Or click Undo to revert';
+      } else if (dirtyProjects.length > 0) {
+        chipsEl.innerHTML = `<span class="detect-chip req">✓ Ready to Export</span><span>Loaded from .zip / non-live folder — click <b>Download Updated .zip</b> to save changes.</span>`;
+        noteEl.textContent = 'Save to Folder requires a live local folder';
+      } else {
+        chipsEl.textContent = 'Ready — paste an AI reply or code block above. Nothing changes until you click Apply.';
+        noteEl.textContent = '100% local • Diff preview + Undo';
+      }
+      return;
+    }
+
+    const appliedCnt = syncUpdates.filter(u => u.applied).length;
+    const patchOk = syncUpdates.filter(u => u.kind === 'patch' && !u.applied && !u.error && u.data?.projId).length;
+    const patchPick = syncUpdates.filter(u => u.kind === 'patch' && u.ambiguousCandidates && !u.data?.projId).length;
+    const patchErr = syncUpdates.filter(u => u.kind === 'patch' && u.error).length;
+    const fileCnt = syncUpdates.filter(u => u.kind === 'file' && !u.applied).length;
+    const opsCnt = syncUpdates.filter(u => !u.applied && ['notes', 'bump', 'rename', 'delete', 'ignore'].includes(u.kind)).length;
+    const reqCnt = reqItems.length;
+
+    const chips = [];
+    if (appliedCnt) chips.push(`<span class="detect-chip req">✓ ${appliedCnt} Applied</span>`);
+    if (patchOk) chips.push(`<span class="detect-chip patch">${patchOk} Patch${patchOk > 1 ? 'es' : ''}</span>`);
+    if (patchPick) chips.push(`<span class="detect-chip ops">${patchPick} Needs File Pick</span>`);
+    if (fileCnt) chips.push(`<span class="detect-chip file">${fileCnt} File${fileCnt > 1 ? 's' : ''}</span>`);
+    if (opsCnt) chips.push(`<span class="detect-chip ops">${opsCnt} Workspace Op${opsCnt > 1 ? 's' : ''}</span>`);
+    if (reqCnt) chips.push(`<span class="detect-chip req">${reqCnt} File Request${reqCnt > 1 ? 's' : ''}</span>`);
+    if (patchErr) chips.push(`<span class="detect-chip err">${patchErr} Mismatch</span>`);
+
+    if (chips.length > 0) {
+      const onlyApplied = appliedCnt > 0 && patchOk === 0 && fileCnt === 0 && opsCnt === 0 && patchErr === 0 && reqCnt === 0;
+      bar.classList.toggle('is-diag', patchErr > 0 && patchOk === 0 && fileCnt === 0 && opsCnt === 0 && reqCnt === 0 && appliedCnt === 0);
+      bar.classList.toggle('is-ready-export', onlyApplied && dirtyProjects.length > 0);
+      chipsEl.innerHTML = chips.join('');
+      if (syncUpdates.some(u => u.checked && !u.disabled)) {
+        noteEl.textContent = 'Click any row to inspect Diff • Hit Apply Selected when ready';
+      } else if (onlyApplied && dirtyLiveProjects.length > 0) {
+        noteEl.textContent = 'Applied in memory — click Save to Folder to write to disk';
+      } else if (onlyApplied && dirtyProjects.length > 0) {
+        noteEl.textContent = 'Applied in memory — click Download Updated .zip (ZIP/non-live project)';
+      } else if (reqCnt > 0) {
+        noteEl.textContent = 'Ready to Copy or Download Focus .md';
+      } else {
+        noteEl.textContent = 'Review diagnostics below';
+      }
+      return;
+    }
+    bar.classList.remove('is-ready-export');
+
+    // Nothing matched — give a helpful, honest diagnostic!
+    bar.classList.add('is-diag');
+    if (projects.length === 0) {
+      chipsEl.textContent = 'Workspace is empty — drop a project folder or .zip on the left panel first.';
+      noteEl.textContent = '0 projects loaded';
+    } else if (/<<<<<<<|>>>>>>>|=======/.test(text)) {
+      chipsEl.textContent = 'Detected patch markers, but no complete SEARCH/REPLACE block matched loaded files. Add "FILE: project/path" on line 1 or copy the full AI reply.';
+      noteEl.textContent = `${projects.length} project(s) loaded`;
+    } else if (text.includes('```')) {
+      chipsEl.textContent = 'Found code block(s), but no target file path. Put "FILE: project/path" on line 1 or paste the AI\'s full reply.';
+      noteEl.textContent = 'Missing file target';
+    } else {
+      chipsEl.textContent = 'No ContextStitch blocks or matching project file paths found in the pasted text.';
+      noteEl.textContent = `${projects.length} project(s) searched`;
+    }
+  }
+
   function renderSyncPanel() {
     const panel = $('syncPanel');
     const listEl = $('syncList');
@@ -3941,12 +5253,24 @@ mode: append
     $('btnSyncApply').disabled = activeUpdates.length === 0;
     $('btnSyncUndo').disabled = undoStack.length === 0;
     $('btnSyncUndo').textContent = undoStack.length > 1 ? `↩ Undo (${undoStack.length})` : '↩ Undo';
-    $('btnSyncSaveDisk').disabled = dirtyLiveProjects.length === 0;
-    $('btnSyncSaveDisk').textContent = dirtyLiveProjects.length > 1
+    const saveBtn = $('btnSyncSaveDisk');
+    const zipBtn = $('btnSyncDownloadZips');
+    const canSaveDisk = dirtyLiveProjects.length > 0;
+    const canDownloadZip = dirtyProjects.length > 0;
+
+    saveBtn.disabled = !canSaveDisk;
+    saveBtn.textContent = dirtyLiveProjects.length > 1
       ? `Save to Folder (${dirtyLiveProjects.length})`
       : 'Save to Folder';
-    $('btnSyncDownloadZips').disabled = dirtyProjects.length === 0;
-    $('btnSyncDownloadZips').textContent = dirtyProjects.length > 1
+    saveBtn.title = canSaveDisk
+      ? 'Write modified/deleted files directly to linked local folder(s)'
+      : (canDownloadZip
+          ? 'Disabled: modified project was loaded from a .zip or without live folder permission — use "Download Updated .zip" instead (or open via "+ Add Folder")'
+          : 'Apply changes to a live-linked local folder first');
+
+    zipBtn.disabled = !canDownloadZip;
+    zipBtn.classList.toggle('btn-save', canDownloadZip && !canSaveDisk);
+    zipBtn.textContent = dirtyProjects.length > 1
       ? `Download Updated .zip (${dirtyProjects.length})`
       : 'Download Updated .zip';
 
@@ -3959,17 +5283,27 @@ mode: append
       listEl.innerHTML = syncUpdates.map((u, idx) => {
         const cls = [
           'sync-item',
-          (!u.checked || u.disabled) ? 'unchecked' : '',
+          u.applied ? 'is-applied' : ((!u.checked || u.disabled) ? 'unchecked' : ''),
           u.warning ? 'has-warn' : '',
           u.error ? 'has-err' : '',
           idx === selectedSyncIdx ? 'active-preview' : ''
         ].filter(Boolean).join(' ');
         const tip = u.error || u.warning || u.label;
+        const pickerHtml = u.ambiguousCandidates
+          ? `<select class="sync-target-select" data-sync-pick="${idx}" title="Pick target file for this bare patch">
+               <option value="">Pick target file...</option>
+               ${u.ambiguousCandidates.map(c => {
+                 const val = `${c.projId}::${c.relPath}`;
+                 return `<option value="${escapeHtml(val)}" ${u.selectedTargetVal === val ? 'selected' : ''}>${escapeHtml(c.projName + '/' + c.relPath)}</option>`;
+               }).join('')}
+             </select>`
+          : '';
         return `
           <div class="${cls}" data-sync-preview="${idx}" title="${escapeHtml(tip)}">
             <input type="checkbox" data-sync-toggle="${idx}" ${u.checked ? 'checked' : ''} ${u.disabled ? 'disabled' : ''} style="cursor:pointer;" />
             <span class="sync-tag ${u.badgeClass}">${u.badge}</span>
             <span class="sync-item-label">${escapeHtml(u.label)}</span>
+            ${pickerHtml}
           </div>
         `;
       }).join('');
@@ -3977,10 +5311,14 @@ mode: append
   }
 
   function renderRequestPanel() {
+    const wrap = $('reqWrap');
     const listEl = $('reqMatchesList');
     const unmatchedBox = $('reqUnmatchedBox');
     const unmatchedBadge = $('reqUnmatchedBadge');
     const tabBadge = $('reqTabBadge');
+    const rawInput = $('reqInput').value;
+    const hasInput = Boolean(rawInput.trim());
+    const dirtyProjects = projects.filter(p => p.dirty);
     const active = reqItems.filter(it => it.checked);
     const activeSync = syncUpdates.filter(u => u.checked && !u.disabled);
 
@@ -3990,15 +5328,30 @@ mode: append
     $('reqMatchCount').textContent = `${active.length}/${reqItems.length}`;
     $('reqTokens').textContent = tok.toLocaleString();
 
+    renderSyncDetectBar(rawInput);
     renderSyncPanel();
     if (lastFocusMd && syncUpdates.length === 0) selectedSyncIdx = -1;
     renderSyncPreview();
+
+    // Adaptive layout modes so patches never drown in "File Requests: 0/0" clutter
+    if (wrap) {
+      const isEmpty = !hasInput && syncUpdates.length === 0 && reqItems.length === 0 && dirtyProjects.length === 0 && undoStack.length === 0;
+      const isUpdatesOnly = !isEmpty && (syncUpdates.length > 0 || dirtyProjects.length > 0 || undoStack.length > 0) && reqItems.length === 0 && reqUnmatched.length === 0;
+      wrap.classList.toggle('mode-empty', isEmpty);
+      wrap.classList.toggle('mode-updates-only', isUpdatesOnly);
+    }
 
     const hasActive = active.length > 0;
     $('btnReqCopyMd').disabled = !hasActive;
     $('btnReqDownloadMd').disabled = !hasActive;
     $('btnReqDownloadRaw').disabled = !hasActive;
     $('btnReqPromote').disabled = !hasActive;
+
+    const asNotesBtn = $('btnUseAsNotes');
+    if (asNotesBtn) {
+      const hasNotesAlready = syncUpdates.some(u => u.kind === 'notes');
+      asNotesBtn.style.display = (hasInput && !hasNotesAlready) ? 'inline-flex' : 'none';
+    }
 
     const totalBadge = active.length + activeSync.length;
     if (totalBadge > 0) {
@@ -4009,14 +5362,17 @@ mode: append
     }
 
     if (reqItems.length === 0) {
-      const hasInput = Boolean($('reqInput').value.trim());
-      listEl.innerHTML = `<div class="empty-state" style="padding:18px 10px;">${
-        hasInput
-          ? (syncUpdates.length > 0
-              ? 'Updates detected above — click any item to inspect its Diff, then hit Apply Selected.'
-              : 'No loaded files matched the pasted text. Make sure the project folders/ZIPs are loaded on the left.')
-          : 'Paste an AI reply above to match file requests, surgical patches, notes updates, or refactor directives.'
-      }</div>`;
+      let emptyMsg = 'Paste an AI reply above to match file requests, surgical patches, notes updates, or refactor directives.';
+      if (hasInput) {
+        if (syncUpdates.length > 0) {
+          emptyMsg = 'Updates detected above — click any item to inspect its Diff, then hit Apply Selected.';
+        } else if (projects.length === 0) {
+          emptyMsg = 'No projects are loaded yet. Drop a project folder or .zip on the left panel first.';
+        } else {
+          emptyMsg = 'No file paths matched the pasted text. Check the diagnostic banner above for tips.';
+        }
+      }
+      listEl.innerHTML = `<div class="empty-state" style="padding:18px 10px;">${emptyMsg}</div>`;
     } else {
       listEl.innerHTML = reqItems.map((it, idx) => {
         const sliced = sliceFileLines(it.file.content, it.startLine, it.endLine);
@@ -4126,6 +5482,15 @@ mode: append
     saveStore();
   });
 
+  $('btnResetIgnoreDefaults').addEventListener('click', () => {
+    getProfile().ignorePatterns = DEFAULT_IGNORES;
+    $('ignorePatterns').value = DEFAULT_IGNORES;
+    saveStore();
+    applyActiveProfileToProjects({ respectPathModes: false });
+    renderAll();
+    showToast('Reset ignore patterns to defaults & re-applied');
+  });
+
   $('btnReapplyRules').addEventListener('click', () => {
     applyActiveProfileToProjects({ respectPathModes: false });
     renderAll();
@@ -4152,6 +5517,31 @@ mode: append
     showToast(e.target.checked ? 'Compact CSS enabled' : 'Full CSS selectors enabled');
   });
 
+  $('chkGitignore').addEventListener('change', (e) => {
+    getProfile().useGitignore = e.target.checked;
+    saveStore();
+    applyActiveProfileToProjects({ respectPathModes: true });
+    renderAll();
+    showToast(e.target.checked ? '.gitignore rules enabled' : '.gitignore rules disabled');
+  });
+
+  $('chkHideSkipped').addEventListener('change', (e) => {
+    getProfile().hideSkipped = e.target.checked;
+    for (const p of projects) p.showSkippedLocal = false;
+    saveStore();
+    renderTree();
+  });
+
+  $('btnLockProfile').addEventListener('click', () => {
+    const prof = getProfile();
+    prof.locked = !prof.locked;
+    saveStore();
+    renderTree();
+    showToast(prof.locked
+      ? `Locked "${store.activeProfile}" file modes (F/S/× protected)`
+      : `Unlocked "${store.activeProfile}" file modes`);
+  });
+
   $('searchInput').addEventListener('input', renderTree);
 
   // Profiles
@@ -4176,6 +5566,7 @@ mode: append
         includeTree: true,
         compactCss: true,
         includeAiHint: true,
+        useGitignore: true,
         pathModes: {}
       };
     }
@@ -4199,6 +5590,7 @@ mode: append
         includeTree: true,
         compactCss: true,
         includeAiHint: true,
+        useGitignore: true,
         pathModes: {}
       };
       saveStore();
@@ -4253,6 +5645,9 @@ mode: append
         includeTree: prof.includeTree !== false,
         compactCss: prof.compactCss !== false,
         includeAiHint: prof.includeAiHint !== false,
+        useGitignore: prof.useGitignore !== false,
+        hideSkipped: prof.hideSkipped !== false,
+        locked: prof.locked !== false,
         pathModes: (prof.pathModes && typeof prof.pathModes === 'object') ? prof.pathModes : {}
       };
       store.activeProfile = name;
@@ -4261,7 +5656,9 @@ mode: append
       rebuildAllSkeletons();
       applyActiveProfileToProjects({ respectPathModes: true });
       renderAll();
-      showToast(`Imported & applied "${name}"`);
+      showToast(store.profiles[name].locked
+        ? `Imported & locked "${name}" (click 🔒 to unlock editing)`
+        : `Imported & applied "${name}"`);
     } catch {
       showToast('Invalid profile JSON');
     }
@@ -4270,6 +5667,7 @@ mode: append
   // Bulk filters
   document.querySelectorAll('[data-bulk]').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (guardModeLock()) return;
       const action = btn.dataset.bulk;
       for (const p of projects) {
         for (const f of p.files) {
@@ -4306,6 +5704,7 @@ mode: append
     const modeBtn = e.target.closest('[data-set-mode]');
     if (modeBtn) {
       e.stopPropagation();
+      if (guardModeLock()) return;
       const proj = projects.find(p => p.id === modeBtn.dataset.pid);
       const file = proj?.files.find(f => f.id === modeBtn.dataset.fid);
       if (file && !file.isBinary) {
@@ -4316,9 +5715,51 @@ mode: append
       return;
     }
 
+    const dirBulk = e.target.closest('[data-dir-bulk]');
+    if (dirBulk) {
+      e.stopPropagation();
+      if (guardModeLock()) return;
+      const proj = projects.find(p => p.id === dirBulk.dataset.pid);
+      const dirPrefix = dirBulk.dataset.dir + '/';
+      const target = dirBulk.dataset.dirBulk;
+      if (proj) {
+        for (const f of proj.files) {
+          if (f.isBinary || !f.path.startsWith(dirPrefix)) continue;
+          f.mode = target;
+          persistFileMode(proj.name, f.path, f.mode);
+        }
+        renderAll();
+      }
+      return;
+    }
+
+    const dirToggle = e.target.closest('[data-toggle-dir]');
+    if (dirToggle && !e.target.closest('[data-stop]')) {
+      const proj = projects.find(p => p.id === dirToggle.dataset.pid);
+      const dirPath = dirToggle.dataset.toggleDir;
+      if (proj) {
+        if (!proj.collapsedDirs) proj.collapsedDirs = new Set();
+        if (proj.collapsedDirs.has(dirPath)) proj.collapsedDirs.delete(dirPath);
+        else proj.collapsedDirs.add(dirPath);
+        renderTree();
+      }
+      return;
+    }
+
+    const skipFooter = e.target.closest('[data-toggle-proj-skipped]');
+    if (skipFooter) {
+      const proj = projects.find(p => p.id === skipFooter.dataset.toggleProjSkipped);
+      if (proj) {
+        proj.showSkippedLocal = !proj.showSkippedLocal;
+        renderTree();
+      }
+      return;
+    }
+
     const projBulk = e.target.closest('[data-proj-bulk]');
     if (projBulk) {
       e.stopPropagation();
+      if (guardModeLock()) return;
       const proj = projects.find(p => p.id === projBulk.dataset.pid);
       const target = projBulk.dataset.projBulk;
       if (proj) {
@@ -4422,11 +5863,11 @@ mode: append
     if (!lastOutputText) return;
     try {
       await navigator.clipboard.writeText(lastOutputText);
-      showToast('Copied Markdown to clipboard');
+      showToast('Copied Markdown — send to AI, then paste its reply in AI Sync');
     } catch {
       $('outputArea').select();
       document.execCommand('copy');
-      showToast('Copied Markdown to clipboard');
+      showToast('Copied Markdown — send to AI, then paste its reply in AI Sync');
     }
   });
 
@@ -4440,7 +5881,7 @@ mode: append
     a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast(`Downloaded ${filename}`);
+    showToast(`Downloaded ${filename} — attach to AI, then paste reply in AI Sync`);
   });
 
   // Global drag & drop
@@ -4475,23 +5916,70 @@ mode: append
     getProfile().includeAiHint = e.target.checked;
     saveStore();
     renderOutputAndStats();
-    showToast(e.target.checked ? 'AI File-Request Protocol hint enabled' : 'AI hint hidden');
+    showToast(e.target.checked ? 'AI Sync Protocol hint enabled' : 'AI hint hidden');
   });
 
   $('reqInput').addEventListener('input', (e) => {
     parseAiRequestText(e.target.value);
   });
 
+  $('btnSyncOpenGuide').addEventListener('click', () => openGuide('ailoop'));
+
   $('btnPasteReq').addEventListener('click', async () => {
     try {
       const txt = await navigator.clipboard.readText();
       $('reqInput').value = txt;
       parseAiRequestText(txt);
-      showToast('Pasted & parsed AI request');
+      const readyUpdates = syncUpdates.filter(u => !u.error).length;
+      const summary = [];
+      if (readyUpdates) summary.push(`${readyUpdates} update(s)`);
+      if (reqItems.length) summary.push(`${reqItems.length} file request(s)`);
+      if (summary.length) {
+        showToast(`Pasted • Detected ${summary.join(' + ')}`);
+      } else if (syncUpdates.some(u => u.error)) {
+        showToast('Pasted • Patch detected with mismatch — check diagnostic banner');
+      } else {
+        showToast('Pasted • No matching blocks or file paths found');
+      }
     } catch {
       $('reqInput').focus();
       showToast('Press Ctrl+V inside the box to paste');
     }
+  });
+
+  $('btnUseAsNotes').addEventListener('click', () => {
+    const raw = $('reqInput').value.trim();
+    if (!raw) return;
+    const curNotes = getProfile().archNotes || '';
+    let body = raw;
+    let mode = 'replace';
+    const headM = body.match(/^(?:NOTES|ARCHITECTURE\s+NOTES|MODE)\s*:\s*(append|replace)?[ \t]*\r?\n/i);
+    if (headM) {
+      if (headM[1]) mode = headM[1].toLowerCase();
+      body = body.slice(headM[0].length).trim();
+    }
+    const targetNotes = (mode === 'append' && curNotes.trim()) ? `${curNotes.trimEnd()}\n\n${body}` : body;
+    syncUpdates = [{
+      id: 'u_manual_notes',
+      kind: 'notes',
+      checked: true,
+      disabled: false,
+      label: `Architecture Notes (${mode === 'append' ? 'Append' : 'Replace'})`,
+      badge: 'NOTES',
+      badgeClass: 'notes',
+      warning: null,
+      error: null,
+      oldText: curNotes,
+      newText: targetNotes,
+      preview: body,
+      data: { mode, body },
+    }];
+    reqItems = [];
+    reqUnmatched = [];
+    selectedSyncIdx = 0;
+    previewAsRaw = false;
+    renderRequestPanel();
+    showToast('Loaded as Architecture Notes update — inspect Diff & click Apply Selected');
   });
 
   $('btnClearReq').addEventListener('click', () => {
@@ -4499,10 +5987,16 @@ mode: append
     reqItems = [];
     reqUnmatched = [];
     syncUpdates = [];
+    selectedSyncIdx = -1;
     renderRequestPanel();
   });
 
   $('syncList').addEventListener('change', (e) => {
+    const pick = e.target.closest('[data-sync-pick]');
+    if (pick) {
+      assignAmbiguousPatchTarget(Number(pick.dataset.syncPick), pick.value);
+      return;
+    }
     const cb = e.target.closest('[data-sync-toggle]');
     if (!cb) return;
     const idx = Number(cb.dataset.syncToggle);
@@ -4514,10 +6008,17 @@ mode: append
   });
 
   $('syncList').addEventListener('click', (e) => {
-    if (e.target.closest('input')) return;
+    if (e.target.closest('input, select')) return;
     const row = e.target.closest('[data-sync-preview]');
     if (!row) return;
     selectedSyncIdx = Number(row.dataset.syncPreview);
+    previewAsRaw = false;
+    renderSyncPanel();
+    renderSyncPreview();
+  });
+
+  $('btnShowFocusPreview').addEventListener('click', () => {
+    selectedSyncIdx = -1;
     previewAsRaw = false;
     renderSyncPanel();
     renderSyncPreview();
@@ -4604,6 +6105,7 @@ mode: append
   });
 
   $('btnReqPromote').addEventListener('click', () => {
+    if (guardModeLock()) return;
     const active = reqItems.filter(it => it.checked);
     if (!active.length) return;
     for (const it of active) {
