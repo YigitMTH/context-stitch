@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0d1117" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2358d5b8'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23091016'%3ECS%3C/text%3E%3C/svg%3E" />
-<title>ContextStitch v1.6.4 — Multi-Project LLM Context Packer</title>
+<title>ContextStitch v1.7.3 — Multi-Project LLM Context Packer</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -130,18 +130,103 @@
     font-family: var(--mono); font-size: 12px; line-height: 1.45;
   }
 
-  /* Main split */
+  /* Main split (dynamic resizable layout) */
   .main {
-    display: grid; grid-template-columns: 430px 1fr;
+    display: grid; grid-template-columns: var(--left-pane-w, 430px) 6px minmax(360px, 1fr);
     flex: 1; min-height: 0;
+  }
+
+  /* Dynamic Resizable Splitters */
+  .splitter-v {
+    position: relative;
+    width: 6px;
+    cursor: col-resize;
+    background: transparent;
+    user-select: none;
+    touch-action: none;
+    z-index: 5;
+  }
+  .splitter-v::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: 2px; width: 2px;
+    background: var(--border);
+    transition: background 0.14s ease, box-shadow 0.14s ease;
+  }
+  .splitter-v::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 1px;
+    width: 4px; height: 34px;
+    transform: translateY(-50%);
+    border-radius: 99px;
+    background: rgba(139, 148, 158, 0.25);
+    transition: background 0.14s ease, height 0.14s ease;
+  }
+  .splitter-v:hover::before,
+  .splitter-v.dragging::before {
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(88, 213, 184, 0.45);
+  }
+  .splitter-v:hover::after,
+  .splitter-v.dragging::after {
+    background: var(--accent);
+    height: 48px;
+  }
+
+  .splitter-h {
+    position: relative;
+    height: 7px;
+    margin: -3px 0;
+    cursor: row-resize;
+    background: transparent;
+    user-select: none;
+    touch-action: none;
+    flex-shrink: 0;
+    z-index: 5;
+  }
+  .splitter-h::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 3px; height: 1px;
+    background: var(--border);
+    transition: background 0.14s ease, height 0.14s ease;
+  }
+  .splitter-h::after {
+    content: '';
+    position: absolute;
+    left: 50%; top: 2px;
+    width: 38px; height: 3px;
+    transform: translateX(-50%);
+    border-radius: 99px;
+    background: rgba(139, 148, 158, 0.28);
+    transition: background 0.14s ease, width 0.14s ease;
+  }
+  .splitter-h:hover::before,
+  .splitter-h.dragging::before {
+    background: var(--accent);
+    height: 2px;
+  }
+  .splitter-h:hover::after,
+  .splitter-h.dragging::after {
+    background: var(--accent);
+    width: 56px;
+  }
+
+  body.is-resizing-col, body.is-resizing-col * {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+  body.is-resizing-row, body.is-resizing-row * {
+    cursor: row-resize !important;
+    user-select: none !important;
   }
 
   /* Left Pane */
   .left-pane {
     display: flex; flex-direction: column;
-    border-right: 1px solid var(--border);
     background: var(--bg);
-    min-height: 0;
+    min-height: 0; min-width: 0;
   }
   .drop-zone {
     margin: 12px 12px 8px;
@@ -195,16 +280,18 @@
   }
   .proj-header {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 6px; padding: 8px 10px;
+    flex-wrap: wrap; row-gap: 6px; column-gap: 8px;
+    padding: 8px 10px;
     background: var(--bg-card);
     border-bottom: 1px solid var(--border);
     cursor: pointer; user-select: none;
   }
   .proj-title-wrap {
-    display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;
+    display: flex; align-items: center; gap: 6px;
+    min-width: 0; flex: 1 1 220px; overflow: hidden;
   }
   .proj-name {
-    font-weight: 700; font-size: 12.5px;
+    font-weight: 700; font-size: 12.5px; min-width: 48px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .proj-badge {
@@ -213,7 +300,8 @@
     border: 1px solid var(--border); flex-shrink: 0;
   }
   .proj-actions {
-    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 4px;
+    flex-shrink: 0; margin-left: auto; flex-wrap: wrap;
   }
   .proj-files { display: flex; flex-direction: column; }
   .proj-group.collapsed .proj-files { display: none; }
@@ -335,13 +423,11 @@
   .bd-bar { height: 100%; background: var(--accent); border-radius: 99px; }
 
   .inspector-grid {
-    display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0;
+    display: grid; grid-template-columns: var(--insp-left-pct, 50%) 6px minmax(160px, 1fr); flex: 1; min-height: 0;
   }
   .inspector-col {
-    display: flex; flex-direction: column; min-height: 0;
-    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
   }
-  .inspector-col:last-child { border-right: none; }
   .inspector-head {
     padding: 8px 12px; background: var(--bg-card);
     border-bottom: 1px solid var(--border);
@@ -399,7 +485,7 @@
     text-transform: uppercase; letter-spacing: 0.04em;
   }
   .req-textarea {
-    width: 100%; height: 96px; resize: vertical; min-height: 64px; max-height: 220px;
+    width: 100%; height: var(--req-input-h, 96px); resize: none; min-height: 54px; max-height: 360px;
     font-family: var(--mono); font-size: 12px; line-height: 1.45;
   }
   .req-actions-bar {
@@ -417,7 +503,7 @@
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   }
   .req-split {
-    display: grid; grid-template-columns: 320px 1fr; gap: 10px;
+    display: grid; grid-template-columns: var(--req-left-w, 320px) 6px minmax(240px, 1fr); gap: 4px;
     flex: 1; min-height: 0;
   }
   .req-matches {
@@ -487,6 +573,23 @@
     cursor: pointer; flex-shrink: 0;
   }
   .proj-ver:hover { background: rgba(88, 213, 184, 0.25); }
+  .proj-ver.is-mod {
+    color: var(--skel); background: var(--skel-bg);
+    border-color: rgba(251, 191, 36, 0.48);
+  }
+  .proj-ver.is-mod:hover { background: rgba(251, 191, 36, 0.26); }
+  .dir-ver {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    color: var(--accent); background: var(--accent-dim);
+    padding: 0px 5px; border-radius: 99px; border: 1px solid rgba(88, 213, 184, 0.32);
+    cursor: pointer; flex-shrink: 0; line-height: 1.45;
+  }
+  .dir-ver:hover { background: rgba(88, 213, 184, 0.26); }
+  .dir-ver.is-mod {
+    color: var(--skel); background: var(--skel-bg);
+    border-color: rgba(251, 191, 36, 0.5);
+  }
+  .dir-dirty { width: 6px; height: 6px; }
   .proj-gi {
     font-family: var(--mono); font-size: 9.5px; font-weight: 600;
     color: var(--skip); background: var(--skip-bg);
@@ -676,7 +779,8 @@
 
   /* Adaptive AI Sync layout */
   .req-wrap.mode-updates-only .req-actions-bar,
-  .req-wrap.mode-updates-only .req-matches { display: none; }
+  .req-wrap.mode-updates-only .req-matches,
+  .req-wrap.mode-updates-only #reqSplitter { display: none; }
   .req-wrap.mode-updates-only .req-split { grid-template-columns: 1fr; }
 
   .req-wrap.mode-empty .req-actions-bar,
@@ -741,12 +845,12 @@
   .dir-row:hover { background: var(--bg-hover); }
   .dir-row.dir-all-skip { opacity: 0.55; }
   .dir-title-wrap {
-    display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1;
+    display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; overflow: hidden;
   }
   .dir-caret { color: var(--text-dim); font-size: 10px; width: 10px; text-align: center; flex-shrink: 0; }
   .dir-name {
     font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: #9ecbff;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    min-width: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .dir-count {
     font-family: var(--mono); font-size: 10px; color: var(--text-muted); flex-shrink: 0;
@@ -768,6 +872,53 @@
     cursor: pointer; user-select: none;
   }
   .skipped-footer:hover { color: var(--text); background: rgba(148, 163, 184, 0.1); }
+
+
+  /* v1.6.5 Persistent Live Folder Reconnect Bar */
+  .reconnect-bar {
+    display: none; align-items: center; justify-content: space-between;
+    gap: 8px; margin: 0 12px 8px; padding: 7px 10px;
+    border-radius: 8px; flex-shrink: 0;
+    background: rgba(88, 213, 184, 0.08);
+    border: 1px solid rgba(88, 213, 184, 0.42);
+    font-size: 11.5px;
+  }
+  .reconnect-bar.open { display: flex; }
+  .reconnect-info {
+    min-width: 0; flex: 1;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text);
+  }
+  .reconnect-info b { color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+  .reconnect-actions {
+    display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+  }
+
+
+  /* v1.7.0 Project Roles & Mission Lens */
+  .drawer-wide {
+    grid-column: 1 / -1;
+  }
+  .drawer-wide textarea {
+    min-height: 62px;
+  }
+  .proj-role {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px;
+    border: 1px solid var(--border);
+    cursor: pointer; flex-shrink: 0; letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .proj-role.role-code {
+    color: var(--text-dim); background: var(--bg); border-color: var(--border);
+  }
+  .proj-role.role-code:hover { color: var(--text); border-color: var(--border-bright); }
+  .proj-role.role-template {
+    color: #c084fc; background: rgba(168, 85, 247, 0.16); border-color: rgba(192, 132, 252, 0.42);
+  }
+  .proj-role.role-data {
+    color: #38bdf8; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4);
+  }
 
   /* Empty State Quick Steps */
   .empty-steps {
@@ -893,14 +1044,13 @@
   }
 
   @media (max-width: 920px) {
-    .req-split { grid-template-columns: 1fr; grid-template-rows: 180px 1fr; }
-  }
-
-  @media (max-width: 920px) {
+    .splitter-v { display: none !important; }
+    .req-split { grid-template-columns: 1fr; grid-template-rows: 180px 1fr; gap: 10px; }
     .main { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
     .left-pane { border-right: none; border-bottom: 1px solid var(--border); }
     .drawer.open { grid-template-columns: 1fr; }
     .inspector-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    .inspector-col:first-child { border-bottom: 1px solid var(--border); }
   }
 </style>
 </head>
@@ -910,7 +1060,7 @@
     <div class="brand">
       <div class="brand-logo">CS</div>
       <div>
-        <div class="brand-title">ContextStitch <span class="brand-ver">v1.6.4</span></div>
+        <div class="brand-title">ContextStitch <span class="brand-ver">v1.7.3</span></div>
         <div class="brand-sub">Offline Multi-Project &amp; ZIP Context Packer</div>
       </div>
     </div>
@@ -924,6 +1074,9 @@
       <button id="btnExportProfile" class="btn btn-sm" title="Export profile JSON">Export JSON</button>
       <button id="btnToggleDrawer" class="btn btn-sm" title="Architecture Notes & Ignore Rules">Notes &amp; Rules</button>
       <button id="btnRefreshAll" class="btn btn-sm" style="display:none;" title="Re-read all live-linked folders from disk">↻ Refresh</button>
+      <label id="autoRefreshWrap" class="chk-label" style="display:none;" title="Automatically refresh clean live folders when returning to this tab">
+        <input id="chkAutoRefresh" type="checkbox" /> Auto ↻
+      </label>
       <button id="btnLoadDemo" class="btn btn-sm">Load Demo</button>
       <button id="btnGuide" class="btn btn-sm btn-active" title="Quick Start & Interface Navigation (Press ?)">? Guide</button>
       <button id="btnClearAll" class="btn btn-sm btn-danger">Clear</button>
@@ -952,6 +1105,16 @@
       </div>
       <textarea id="ignorePatterns" class="input"></textarea>
     </div>
+    <div class="drawer-box drawer-wide">
+      <div class="drawer-label">
+        <span>Custom Mission Prompt (Used when Lens = Custom)</span>
+        <span style="font-weight:400;text-transform:none;">Defines task rules, template output contract, or review checklist</span>
+      </div>
+      <textarea id="customMission" class="input" placeholder="e.g.
+- Inspect Code skeletons before assuming API keys; request missing files via contextstitch-request.
+- Populate every file under Active Templates verbatim.
+- Propose system configuration values + reusable architecture improvements."></textarea>
+    </div>
   </section>
 
   <main class="main">
@@ -965,6 +1128,14 @@
         </div>
         <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
         <input id="fileInput" type="file" multiple hidden />
+      </div>
+
+      <div id="reconnectBar" class="reconnect-bar">
+        <div id="reconnectInfo" class="reconnect-info"></div>
+        <div class="reconnect-actions">
+          <button id="btnReconnectFolders" class="btn btn-primary btn-xs" title="Re-grant access and reopen your last live folder(s) in 1 click">↻ Reopen</button>
+          <button id="btnForgetFolders" class="btn btn-xs btn-danger" title="Forget saved folder shortcut for this profile">×</button>
+        </div>
       </div>
 
       <div class="filter-bar">
@@ -1010,6 +1181,8 @@
       </div>
     </aside>
 
+    <div id="mainSplitter" class="splitter-v" role="separator" aria-orientation="vertical" title="Drag to resize sidebar & code pane (double-click to reset)"></div>
+
     <section class="right-pane">
       <div class="stats-bar">
         <div class="budget-wrap">
@@ -1026,6 +1199,11 @@
             <option value="32000" selected>32K</option>
             <option value="64000">64K</option>
             <option value="128000">128K</option>
+          </select>
+          <select id="missionSelect" class="input" style="padding:3px 7px;font-size:11.5px;" title="Output Mission Lens (controls the AI instruction contract prepended to Markdown)">
+            <option value="dev">Lens: Dev / Patch</option>
+            <option value="copilot">Lens: Architect / Co-Pilot</option>
+            <option value="custom">Lens: Custom Mission</option>
           </select>
         </div>
 
@@ -1062,6 +1240,7 @@
             </div>
             <pre id="inspFullCode" class="inspector-code">Click any file on the left to inspect Full vs Skeleton output.</pre>
           </div>
+          <div id="inspSplitter" class="splitter-v" role="separator" aria-orientation="vertical" title="Drag to resize Full vs Skeleton panes (double-click to reset)"></div>
           <div class="inspector-col">
             <div class="inspector-head">
               <span id="inspSkelTitle">Skeleton Output</span>
@@ -1103,6 +1282,8 @@
 • Full Files (contextstitch-file), Notes (contextstitch-notes), & Ops (bump:, rename:, delete:, ignore:) -> safe 1-click sync"></textarea>
           </div>
 
+          <div id="reqVertSplitter" class="splitter-h" role="separator" aria-orientation="horizontal" title="Drag to resize paste area vs diff/preview height (double-click to reset)"></div>
+
           <div id="syncDetectBar" class="sync-detect-bar">
             <div id="syncDetectChips" class="sync-detect-chips">Ready — paste an AI reply or code block above. Nothing changes until you click Apply.</div>
             <span id="syncSafetyNote" class="sync-safety-note">100% local • Diff preview + Undo</span>
@@ -1117,6 +1298,7 @@
               <div class="req-btns">
                 <button id="btnSyncApply" class="btn btn-primary btn-sm">Apply Selected</button>
                 <button id="btnSyncUndo" class="btn btn-sm" disabled title="Undo last Apply action (in-memory workspace & notes)">↩ Undo</button>
+                <button id="btnSyncBumpDirty" class="btn btn-sm" disabled title="Auto-bump version (+0.0.1 or +0.1) ONLY for modified project(s) / sub-project(s)">+v Mod</button>
                 <button id="btnSyncSaveDisk" class="btn btn-sm btn-save" disabled title="Write modified/deleted files directly to linked local folder(s)">Save to Folder</button>
                 <button id="btnSyncDownloadZips" class="btn btn-sm" disabled title="Export updated .zip archive(s) for modified projects">Download Updated .zip</button>
               </div>
@@ -1169,6 +1351,8 @@ my-project/src/manager.h</pre>
               </div>
               <div id="reqUnmatchedBox" class="req-unmatched" style="display:none;"></div>
             </div>
+
+            <div id="reqSplitter" class="splitter-v" role="separator" aria-orientation="vertical" title="Drag to resize requested files vs preview pane (double-click to reset)"></div>
 
             <div class="req-preview-box">
               <div class="req-matches-head">
@@ -1284,8 +1468,12 @@ NOTES: append
       <div id="gtab-controls" class="guide-panel">
         <div class="guide-grid">
           <div class="guide-kv">
-            <b>Profiles &amp; Import/Export JSON</b>
-            <span>Save separate rules, file modes, and notes per workspace in <code>localStorage</code>. Export to JSON for backup or moving across browsers.</span>
+            <b>Project Roles (CODE / TMPL / DATA) &amp; Mission Lens</b>
+            <span>Click a project's role pill to separate source code, active templates, and reference data. Switch <code>Lens</code> between Dev/Patch, Architect/Co-Pilot, or Custom Mission.</span>
+          </div>
+          <div class="guide-kv">
+            <b>Profiles, Live Persistence &amp; Auto ↻</b>
+            <span>Profiles save rules, modes, roles, and notes in <code>localStorage</code> (synced across tabs) while live folders persist in <code>IndexedDB</code> with 1-click Reopen and optional Auto-Refresh.</span>
           </div>
           <div class="guide-kv">
             <b>Notes &amp; Rules</b>
@@ -1391,6 +1579,7 @@ NOTES: append
   let activeTab = 'output';
   let store = loadStore();
   let lastOutputText = '';
+  let outputAreaDirty = false;
   let uidCounter = 1;
 
   const $ = (id) => document.getElementById(id);
@@ -1418,6 +1607,10 @@ NOTES: append
           useGitignore: true,
           hideSkipped: true,
           locked: false,
+          autoRefresh: false,
+          missionMode: 'dev',
+          customMission: '',
+          projectRoles: {},
           pathModes: {}
         }
       }
@@ -1432,6 +1625,195 @@ NOTES: append
     }
   }
 
+  // --- IndexedDB Live Folder Handle Persistence (v1.6.5) ---
+  const HANDLE_DB_NAME = 'contextstitch_handles_v1';
+  const HANDLE_STORE_NAME = 'profileHandles';
+  let pendingSavedFolders = []; // [{ name, handle }]
+
+  function openHandleDb() {
+    return new Promise((resolve) => {
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
+      try {
+        const req = indexedDB.open(HANDLE_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(HANDLE_STORE_NAME)) {
+            db.createObjectStore(HANDLE_STORE_NAME, { keyPath: 'profileName' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbGetSavedFolders(profileName) {
+    const db = await openHandleDb();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(HANDLE_STORE_NAME, 'readonly');
+        const req = tx.objectStore(HANDLE_STORE_NAME).get(profileName);
+        req.onsuccess = () => {
+          const rec = req.result;
+          resolve(Array.isArray(rec?.folders) ? rec.folders.filter(x => x && x.name && x.handle) : []);
+        };
+        req.onerror = () => resolve([]);
+      } catch {
+        resolve([]);
+      }
+    });
+  }
+
+  async function idbSaveFolders(profileName, folders) {
+    const db = await openHandleDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(HANDLE_STORE_NAME, 'readwrite');
+        const os = tx.objectStore(HANDLE_STORE_NAME);
+        if (!folders || folders.length === 0) {
+          os.delete(profileName);
+        } else {
+          os.put({
+            profileName,
+            updatedAt: Date.now(),
+            folders: folders.map(f => ({ name: f.name, handle: f.handle }))
+          });
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  async function idbDeleteProfileFolders(profileName) {
+    await idbSaveFolders(profileName, []);
+  }
+
+  async function persistLiveFolderHandles() {
+    const map = new Map();
+    for (const pf of pendingSavedFolders) {
+      if (pf?.name && pf?.handle) map.set(pf.name, { name: pf.name, handle: pf.handle });
+    }
+    for (const p of projects) {
+      if (p?.dirHandle) map.set(p.name, { name: p.name, handle: p.dirHandle });
+    }
+    await idbSaveFolders(store.activeProfile, [...map.values()]);
+  }
+
+  function rememberSelectedFile(projName, filePath) {
+    if (!projName || !filePath) return;
+    const prof = getProfile();
+    prof.lastSelectedPath = `${projName}/${filePath}`;
+    saveStore();
+  }
+
+  function rememberSelectedFileById(fileId) {
+    for (const p of projects) {
+      const f = p.files.find(x => x.id === fileId);
+      if (f) {
+        rememberSelectedFile(p.name, f.path);
+        return;
+      }
+    }
+  }
+
+  function renderReconnectBar() {
+    const bar = $('reconnectBar');
+    const info = $('reconnectInfo');
+    const btn = $('btnReconnectFolders');
+    if (!bar || !info) return;
+
+    const loadedLiveNames = new Set(projects.filter(p => p.dirHandle).map(p => p.name));
+    const remaining = pendingSavedFolders.filter(pf => !loadedLiveNames.has(pf.name));
+    pendingSavedFolders = remaining;
+
+    if (remaining.length === 0) {
+      bar.classList.remove('open');
+      return;
+    }
+
+    const namesHtml = remaining.map(x => `<b>${escapeHtml(x.name)}</b>`).join(', ');
+    const lastPath = getProfile().lastSelectedPath || '';
+    const lastShort = lastPath ? lastPath.split('/').slice(-2).join('/') : '';
+    info.innerHTML = remaining.length === 1
+      ? `Last folder: ${namesHtml}`
+      : `Last folders (${remaining.length}): ${namesHtml}`;
+    info.title = lastShort
+      ? `Saved live folder(s): ${remaining.map(x => x.name).join(', ')} • Last file: ${lastPath}`
+      : `Saved live folder(s): ${remaining.map(x => x.name).join(', ')}`;
+    if (btn) {
+      btn.textContent = remaining.length > 1 ? `↻ Reopen (${remaining.length})` : '↻ Reopen';
+    }
+    bar.classList.add('open');
+  }
+
+  async function restoreSavedFoldersForProfile({ interactive = false } = {}) {
+    const profName = store.activeProfile;
+    const saved = interactive ? [...pendingSavedFolders] : await idbGetSavedFolders(profName);
+    if (!saved.length) {
+      pendingSavedFolders = [];
+      renderReconnectBar();
+      return;
+    }
+
+    const loadedLiveNames = new Set(projects.filter(p => p.dirHandle).map(p => p.name));
+    const stillPending = [];
+    const restoredNames = [];
+    let removedMissing = false;
+
+    for (const item of saved) {
+      if (!item?.handle || loadedLiveNames.has(item.name)) continue;
+      try {
+        let perm = 'prompt';
+        if (typeof item.handle.queryPermission === 'function') {
+          perm = await item.handle.queryPermission({ mode: 'read' });
+        }
+        if (perm !== 'granted' && interactive && typeof item.handle.requestPermission === 'function') {
+          perm = await item.handle.requestPermission({ mode: 'read' });
+        }
+
+        if (perm === 'granted') {
+          const rawEntries = await readDirectoryHandle(item.handle, '');
+          addProjectFromRawEntries(item.name, 'folder', rawEntries, {
+            dirHandle: item.handle,
+            silent: true,
+            skipPersistHandle: true
+          });
+          restoredNames.push(item.name);
+        } else {
+          stillPending.push(item);
+        }
+      } catch (err) {
+        if (err?.name === 'NotFoundError') {
+          removedMissing = true;
+        } else {
+          stillPending.push(item);
+        }
+      }
+    }
+
+    pendingSavedFolders = stillPending;
+    if (removedMissing) {
+      await persistLiveFolderHandles();
+      if (interactive) showToast('Saved folder was moved or deleted — use + Add Folder');
+    }
+    renderReconnectBar();
+
+    if (restoredNames.length > 0) {
+      showToast(restoredNames.length === 1
+        ? `Restored live folder "${restoredNames[0]}"`
+        : `Restored ${restoredNames.length} live folders`);
+    } else if (interactive && stillPending.length > 0) {
+      showToast('Folder read permission was not granted');
+    }
+  }
+
   function getProfile() {
     if (!store.profiles[store.activeProfile]) {
       store.activeProfile = Object.keys(store.profiles)[0];
@@ -1442,7 +1824,45 @@ NOTES: append
     if (typeof p.useGitignore !== 'boolean') p.useGitignore = true;
     if (typeof p.hideSkipped !== 'boolean') p.hideSkipped = true;
     if (typeof p.locked !== 'boolean') p.locked = false;
+    if (typeof p.autoRefresh !== 'boolean') p.autoRefresh = false;
+    if (!['dev', 'copilot', 'custom'].includes(p.missionMode)) p.missionMode = 'dev';
+    if (typeof p.customMission !== 'string') p.customMission = '';
+    if (!p.projectRoles || typeof p.projectRoles !== 'object') p.projectRoles = {};
     return p;
+  }
+
+  const VALID_ROLES = ['code', 'template', 'data'];
+
+  function detectDefaultProjectRole(name) {
+    const clean = String(name || '').trim();
+    if (/^(?:templates?|sheets?|blueprints?|prompts?|forms?)(?:[-_\s].*)?$/i.test(clean)) return 'template';
+    if (/^(?:data|datasets?|records?|fixtures?|lore|worlds?|chats?|logs?)(?:[-_\s].*)?$/i.test(clean)) return 'data';
+    return 'code';
+  }
+
+  function getProjectRole(proj) {
+    if (!proj) return 'code';
+    const roles = getProfile().projectRoles || {};
+    const saved = roles[proj.name];
+    if (VALID_ROLES.includes(saved)) return saved;
+    return detectDefaultProjectRole(proj.name);
+  }
+
+  function cycleProjectRole(proj) {
+    if (!proj) return 'code';
+    const cur = getProjectRole(proj);
+    const next = VALID_ROLES[(VALID_ROLES.indexOf(cur) + 1) % VALID_ROLES.length];
+    const prof = getProfile();
+    prof.projectRoles = prof.projectRoles || {};
+    prof.projectRoles[proj.name] = next;
+    saveStore();
+    return next;
+  }
+
+  function roleBadgeMeta(role) {
+    if (role === 'template') return { label: 'TMPL', cls: 'role-template', tip: 'Role: Template (output under Active Templates — click to cycle Code / Template / Data)' };
+    if (role === 'data') return { label: 'DATA', cls: 'role-data', tip: 'Role: Reference Data (output under Reference Data — click to cycle Code / Template / Data)' };
+    return { label: 'CODE', cls: 'role-code', tip: 'Role: Code (click to cycle Code / Template / Data)' };
   }
 
   let toastTimer = null;
@@ -2065,12 +2485,11 @@ NOTES: append
     const lines = content.split(/\r?\n/);
 
     if (ext === 'json') {
-      try {
-        const obj = JSON.parse(content);
-        return JSON.stringify(summarizeJson(obj, 0), null, 2);
-      } catch {
-        return lines.slice(0, 30).join('\n') + (lines.length > 30 ? `\n// ... (${lines.length - 30} lines omitted)` : '');
-      }
+      return buildJsonSkeleton(content, lines);
+    }
+
+    if (ext === 'jsonl' || ext === 'ndjson') {
+      return buildJsonlSkeleton(lines);
     }
 
     if (ext === 'css' || ext === 'scss') {
@@ -2078,8 +2497,21 @@ NOTES: append
     }
 
     if (ext === 'md' || ext === 'txt') {
-      const kept = lines.filter(l => /^#{1,4}\s+/.test(l.trim()) || /^[-*]\s+\*\*/.test(l.trim()));
-      return kept.length ? kept.join('\n') : lines.slice(0, 20).join('\n');
+      const kept = [];
+      for (let i = 0; i < lines.length; i++) {
+        const t = lines[i].trim();
+        if (!t) continue;
+        if (/^#{1,4}\s+/.test(t) ||
+            /^\[[^\]\n]{2,90}\](?:\s*\([^)\n]*\))?$/.test(t) ||
+            /^\[System\s+Note\s*:/i.test(t) ||
+            /^[-*]\s+\*\*/.test(t)) {
+          kept.push(`L${i + 1}: ${t.length > 140 ? t.slice(0, 136) + '...' : t}`);
+        }
+      }
+      if (kept.length > 0) {
+        return `<!-- [Markdown Skeleton: ${kept.length} structural lines from ${lines.length} lines] -->\n` + kept.join('\n');
+      }
+      return lines.slice(0, 20).join('\n');
     }
 
     const fmtLineTag = (startIdx, endIdx = startIdx) =>
@@ -2496,23 +2928,153 @@ NOTES: append
     }
   }
 
+  function summarizeRecordCompact(rec) {
+    if (rec === null || typeof rec !== 'object') {
+      const s = String(rec);
+      return s.length > 72 ? s.slice(0, 68) + '...' : rec;
+    }
+    if (Array.isArray(rec)) {
+      return `[Array(${rec.length})]`;
+    }
+    const summary = {};
+    const priorityKeys = ['uid', 'id', 'name', 'title', 'comment', 'label', 'type', 'role', 'key', 'keys', 'tags', 'enabled', 'disable', 'constant', 'order', 'position'];
+    for (const pk of priorityKeys) {
+      if (!(pk in rec)) continue;
+      const v = rec[pk];
+      if (Array.isArray(v)) {
+        summary[pk] = v.length <= 6 ? v : [...v.slice(0, 5), `+${v.length - 5} more`];
+      } else if (typeof v === 'string') {
+        summary[pk] = v.length > 72 ? v.slice(0, 68) + '...' : v;
+      } else if (v === null || typeof v !== 'object') {
+        summary[pk] = v;
+      }
+    }
+    const bodyKeys = ['content', 'description', 'text', 'mes', 'message', 'prompt', 'body', 'scenario', 'first_mes'];
+    for (const bk of bodyKeys) {
+      if (typeof rec[bk] === 'string' && rec[bk].length > 0) {
+        const preview = rec[bk].replace(/\s+/g, ' ').trim();
+        summary[bk] = preview.length > 64
+          ? `${preview.slice(0, 60)}... (${rec[bk].length} chars)`
+          : preview;
+      }
+    }
+    if (Object.keys(summary).length === 0) {
+      const keys = Object.keys(rec);
+      return `{Object(${keys.length} keys): ${keys.slice(0, 6).join(', ')}${keys.length > 6 ? ', ...' : ''}}`;
+    }
+    return summary;
+  }
+
+  function isRecordCollectionObject(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+    const vals = Object.values(obj);
+    if (vals.length < 3) return false;
+    const objVals = vals.filter(v => v && typeof v === 'object' && !Array.isArray(v));
+    if (objVals.length / vals.length < 0.75) return false;
+    const sample = objVals[0];
+    return ['name', 'title', 'comment', 'key', 'keys', 'id', 'uid', 'label', 'content', 'description'].some(k => k in sample);
+  }
+
   function summarizeJson(val, depth) {
-    if (val === null || typeof val !== 'object') return val;
-    if (depth >= 2) {
-      if (Array.isArray(val)) return `[Array(${val.length})]`;
-      return `{Object(${Object.keys(val).length} keys)}`;
+    if (val === null || typeof val !== 'object') {
+      if (typeof val === 'string' && val.length > 160) {
+        return val.slice(0, 140) + `... (${val.length} chars)`;
+      }
+      return val;
     }
     if (Array.isArray(val)) {
       if (val.length === 0) return [];
-      const sample = val.slice(0, 2).map(v => summarizeJson(v, depth + 1));
-      if (val.length > 2) sample.push(`... (${val.length - 2} more items)`);
+      const allObjs = val.length >= 3 && val.every(v => v && typeof v === 'object' && !Array.isArray(v));
+      if (allObjs && depth <= 1) {
+        const cap = 40;
+        const out = val.slice(0, cap).map(summarizeRecordCompact);
+        if (val.length > cap) out.push(`... (+${val.length - cap} more records)`);
+        return out;
+      }
+      if (depth >= 2) return `[Array(${val.length})]`;
+      const sample = val.slice(0, 3).map(v => summarizeJson(v, depth + 1));
+      if (val.length > 3) sample.push(`... (${val.length - 3} more items)`);
       return sample;
+    }
+    if (depth <= 1 && isRecordCollectionObject(val)) {
+      const entries = Object.entries(val);
+      const cap = 40;
+      const out = {};
+      for (const [k, v] of entries.slice(0, cap)) {
+        out[k] = summarizeRecordCompact(v);
+      }
+      if (entries.length > cap) {
+        out.__more__ = `... (+${entries.length - cap} more entries of ${entries.length} total)`;
+      }
+      return out;
+    }
+    if (depth >= 2) {
+      return `{Object(${Object.keys(val).length} keys)}`;
     }
     const out = {};
     for (const [k, v] of Object.entries(val)) {
       out[k] = summarizeJson(v, depth + 1);
     }
     return out;
+  }
+
+  function buildJsonSkeleton(content, lines) {
+    try {
+      const obj = JSON.parse(content);
+      const summary = summarizeJson(obj, 0);
+      const jsonOut = JSON.stringify(summary, null, 2);
+      const outLines = jsonOut.split('\n').length;
+      if (lines.length > outLines + 5) {
+        return `// [JSON Skeleton: ${outLines} summary lines from ${lines.length} lines]\n` + jsonOut;
+      }
+      return jsonOut;
+    } catch {
+      return lines.slice(0, 30).join('\n') + (lines.length > 30 ? `\n// ... (${lines.length - 30} lines omitted)` : '');
+    }
+  }
+
+  function buildJsonlSkeleton(lines) {
+    const indexed = [];
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (t) indexed.push({ ln: i + 1, raw: t });
+    }
+    if (!indexed.length) return '';
+
+    const fmtEntry = (item) => {
+      try {
+        const obj = JSON.parse(item.raw);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          const compact = {};
+          for (const [k, v] of Object.entries(obj)) {
+            if (typeof v === 'string') {
+              const clean = v.replace(/\s+/g, ' ').trim();
+              compact[k] = clean.length > 220 ? clean.slice(0, 210) + `... (+${clean.length - 210} chars)` : clean;
+            } else if (v && typeof v === 'object') {
+              compact[k] = Array.isArray(v) ? `[Array(${v.length})]` : `{Object(${Object.keys(v).length} keys)}`;
+            } else {
+              compact[k] = v;
+            }
+          }
+          return `L${item.ln}: ${JSON.stringify(compact)}`;
+        }
+      } catch {}
+      return `L${item.ln}: ${item.raw.length > 220 ? item.raw.slice(0, 210) + '...' : item.raw}`;
+    };
+
+    const TAIL = 10;
+    if (indexed.length <= TAIL + 2) {
+      return `// [JSONL Skeleton: ${indexed.length} record(s)]\n` + indexed.map(fmtEntry).join('\n');
+    }
+    const header = fmtEntry(indexed[0]);
+    const omitted = indexed.length - 1 - TAIL;
+    const tail = indexed.slice(-TAIL).map(fmtEntry);
+    return [
+      `// [JSONL Skeleton: ${indexed.length} records — showing L1 header + last ${TAIL} entries (${omitted} middle omitted)]`,
+      header,
+      `// ... (${omitted} middle records omitted — request via project/file.jsonl:start-end) ...`,
+      ...tail
+    ].join('\n');
   }
 
   // --- Project Versioning, Live Disk Refresh & Native ZIP Unpacker/Builder ---
@@ -2596,13 +3158,95 @@ NOTES: append
     return clean ? clean + '.1' : '1.0.1';
   }
 
-  function bumpProjectVersion(proj, targetVersion = '') {
-    const current = detectProjectVersion(proj.files) || proj.version || '1.0.0';
-    const nextVer = (targetVersion && targetVersion.trim().replace(/^v/i, '')) || incrementPatchVersion(current);
+  function incrementMinorVersion(ver) {
+    const clean = String(ver || '').trim().replace(/^v/i, '');
+    const m = clean.match(/^(\d+)\.(\d+)\.(\d+)(.*)$/);
+    if (m) return `${m[1]}.${Number(m[2]) + 1}.0${m[4]}`;
+    const m2 = clean.match(/^(\d+)\.(\d+)$/);
+    if (m2) return `${m2[1]}.${Number(m2[2]) + 1}`;
+    return clean ? clean + '.1' : '1.1.0';
+  }
+
+  function incrementMajorVersion(ver) {
+    const clean = String(ver || '').trim().replace(/^v/i, '');
+    const m = clean.match(/^(\d+)\.(\d+)\.(\d+)(.*)$/);
+    if (m) return `${Number(m[1]) + 1}.0.0${m[4]}`;
+    const m2 = clean.match(/^(\d+)\.(\d+)$/);
+    if (m2) return `${Number(m2[1]) + 1}.0`;
+    return '2.0.0';
+  }
+
+  function resolveVersionInput(currentVer, rawInput) {
+    const t = String(rawInput || '').trim();
+    if (!t || /^(?:patch|\+0\.0\.1|\+patch|\+p|p)$/i.test(t)) return incrementPatchVersion(currentVer);
+    if (/^(?:minor|\+0\.1(?:\.0)?|\+minor|\+m|m)$/i.test(t)) return incrementMinorVersion(currentVer);
+    if (/^(?:major|\+1(?:\.0(?:\.0)?)?|\+major)$/i.test(t)) return incrementMajorVersion(currentVer);
+    return t.replace(/^v/i, '');
+  }
+
+  function listSubProjectManifests(files) {
+    const out = [];
+    const seenPrefix = new Set();
+    for (const f of files || []) {
+      if (f.isBinary) continue;
+      const isJson = /(^|\/)(?:manifest|package)\.json$/i.test(f.path);
+      const isToml = /(^|\/)pyproject\.toml$/i.test(f.path);
+      if (!isJson && !isToml) continue;
+      let ver = '';
+      if (isJson) {
+        try {
+          const obj = JSON.parse(f.content);
+          if (obj && typeof obj.version === 'string' && obj.version.trim()) ver = obj.version.trim();
+        } catch {}
+      } else {
+        ver = extractTomlProjectVersion(f.content);
+      }
+      if (!ver) continue;
+      const slash = f.path.lastIndexOf('/');
+      const prefix = slash >= 0 ? f.path.slice(0, slash + 1) : '';
+      if (seenPrefix.has(prefix)) continue;
+      seenPrefix.add(prefix);
+      out.push({ prefix, name: prefix ? prefix.replace(/\/$/, '') : '(root)', version: ver, path: f.path });
+    }
+    return out;
+  }
+
+  function isMultiPackageProject(proj) {
+    if (!proj) return false;
+    const manifests = listSubProjectManifests(proj.files);
+    return manifests.length > 1 && !manifests.some(m => m.prefix === '');
+  }
+
+  function getDirtySubProjects(proj) {
+    if (!proj) return [];
+    const manifests = listSubProjectManifests(proj.files);
+    if (!manifests.length) return [];
+    const childPrefixes = manifests.map(m => m.prefix).filter(Boolean);
+    return manifests.filter(m => {
+      return proj.files.some(f => {
+        if (!f.dirty) return false;
+        if (m.prefix) {
+          if (!f.path.startsWith(m.prefix)) return false;
+          // Exclude deeper nested sub-projects
+          return !childPrefixes.some(cp => cp !== m.prefix && cp.startsWith(m.prefix) && f.path.startsWith(cp));
+        }
+        return !childPrefixes.some(cp => f.path.startsWith(cp));
+      });
+    });
+  }
+
+  function bumpProjectVersion(proj, targetVersion = '', scopePrefix = '') {
+    const manifests = listSubProjectManifests(proj.files);
+    const scopedManifest = scopePrefix
+      ? manifests.find(m => m.prefix === scopePrefix)
+      : manifests[0];
+    const current = scopedManifest?.version || detectProjectVersion(proj.files) || proj.version || '1.0.0';
+    const nextVer = resolveVersionInput(current, targetVersion);
     let touched = 0;
 
     for (const f of proj.files) {
       if (f.isBinary) continue;
+      if (scopePrefix && !f.path.startsWith(scopePrefix)) continue;
       let updated = f.content;
 
       if (/(^|\/)(?:manifest|package)\.json$/i.test(f.path)) {
@@ -2635,9 +3279,19 @@ NOTES: append
       }
     }
 
-    proj.version = nextVer;
+    proj.version = detectProjectVersion(proj.files) || nextVer;
     proj.dirty = true;
     return { prev: current, next: nextVer, touched };
+  }
+
+  function bumpDirtySubProjects(proj, step = '+0.0.1') {
+    const dirtySubs = getDirtySubProjects(proj);
+    const results = [];
+    for (const sub of dirtySubs) {
+      const res = bumpProjectVersion(proj, step, sub.prefix);
+      results.push({ name: sub.name, prefix: sub.prefix, ...res });
+    }
+    return results;
   }
 
   // IEEE 802.3 CRC-32 for native browser ZIP writing
@@ -2666,17 +3320,23 @@ NOTES: append
     return { dosTime, dosDate };
   }
 
-  async function buildProjectZipBlob(proj) {
+  async function buildProjectZipBlob(proj, { scopePrefix = '', rootName = '' } = {}) {
     const te = new TextEncoder();
     const { dosTime, dosDate } = getDosDateTime(new Date());
-    const rootFolder = proj.name.replace(/[\\/:*?"<>|]+/g, '-');
+    const rawRoot = rootName || (scopePrefix ? scopePrefix.replace(/\/$/, '').split('/').pop() : proj.name);
+    const rootFolder = String(rawRoot || proj.name).replace(/[\\/:*?"<>|]+/g, '-');
     const localParts = [];
     const centralParts = [];
     let offset = 0;
     let entryCount = 0;
 
-    for (const f of proj.files) {
-      const fullName = `${rootFolder}/${f.path}`;
+    const targetFiles = scopePrefix
+      ? proj.files.filter(f => f.path.startsWith(scopePrefix))
+      : proj.files;
+
+    for (const f of targetFiles) {
+      const relInZip = scopePrefix ? f.path.slice(scopePrefix.length) : f.path;
+      const fullName = `${rootFolder}/${relInZip}`;
       const nameBytes = te.encode(fullName);
 
       let method = 0;
@@ -2691,9 +3351,23 @@ NOTES: append
         uncompSize = f.size >>> 0;
         compBytes = f.zipCompBytes;
       } else {
-        const rawBytes = f.isBinary
-          ? (f.rawBytes || new Uint8Array(0))
-          : te.encode(f.content || '');
+        let rawBytes;
+        if (f.isBinary) {
+          if (f.rawBytes) {
+            rawBytes = f.rawBytes;
+          } else if (f.fileHandle) {
+            try {
+              const fl = await f.fileHandle.getFile();
+              rawBytes = new Uint8Array(await fl.arrayBuffer());
+            } catch {
+              rawBytes = new Uint8Array(0);
+            }
+          } else {
+            rawBytes = new Uint8Array(0);
+          }
+        } else {
+          rawBytes = te.encode(f.content || '');
+        }
         uncompSize = rawBytes.length >>> 0;
         crc = crc32Bytes(rawBytes);
 
@@ -2782,21 +3456,44 @@ NOTES: append
     return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
   }
 
-  async function exportProjectAsZip(proj) {
+  async function exportProjectAsZip(proj, { scopePrefix = '', subName = '' } = {}) {
     try {
-      const blob = await buildProjectZipBlob(proj);
-      const ver = proj.version || detectProjectVersion(proj.files);
-      const baseSlug = normalizeProjectBase(proj.name) || proj.name;
-      const safeBase = baseSlug.replace(/[^a-zA-Z0-9._-]+/g, '-');
-      const filename = ver ? `${safeBase}-v${ver}.zip` : `${safeBase}.zip`;
+      const normPrefix = scopePrefix ? (scopePrefix.endsWith('/') ? scopePrefix : scopePrefix + '/') : '';
+      const blob = await buildProjectZipBlob(proj, { scopePrefix: normPrefix, rootName: subName });
+      let filename = '';
+
+      if (normPrefix) {
+        const manifests = listSubProjectManifests(proj.files);
+        const subM = manifests.find(m => m.prefix === normPrefix);
+        const ver = subM?.version || '';
+        const rawName = subName || normPrefix.replace(/\/$/, '').split('/').pop() || proj.name;
+        const safeBase = (normalizeProjectBase(rawName) || rawName).replace(/[^a-zA-Z0-9._-]+/g, '-');
+        filename = ver ? `${safeBase}-v${ver}.zip` : `${safeBase}.zip`;
+      } else {
+        const multiPkg = isMultiPackageProject(proj);
+        const ver = multiPkg ? '' : (proj.version || detectProjectVersion(proj.files));
+        const baseSlug = normalizeProjectBase(proj.name) || proj.name;
+        const safeBase = baseSlug.replace(/[^a-zA-Z0-9._-]+/g, '-');
+        filename = ver
+          ? `${safeBase}-v${ver}.zip`
+          : (multiPkg ? `${safeBase}-bundle-${formatLocalTimestamp(true)}.zip` : `${safeBase}.zip`);
+      }
+
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = filename;
       a.click();
       URL.revokeObjectURL(a.href);
       if (!proj.dirHandle) {
-        proj.dirty = false;
-        for (const f of proj.files) f.dirty = false;
+        if (normPrefix) {
+          for (const f of proj.files) {
+            if (f.path.startsWith(normPrefix)) f.dirty = false;
+          }
+          proj.dirty = proj.files.some(f => f.dirty);
+        } else {
+          proj.dirty = false;
+          for (const f of proj.files) f.dirty = false;
+        }
       }
       renderTree();
       renderSyncPanel();
@@ -2810,7 +3507,7 @@ NOTES: append
 
   async function writeRelFileToDir(rootHandle, relPath, data) {
     const parts = relPath.split('/').filter(Boolean);
-    if (!parts.length) return;
+    if (!parts.length) return 0;
     let dir = rootHandle;
     for (let i = 0; i < parts.length - 1; i++) {
       dir = await dir.getDirectoryHandle(parts[i], { create: true });
@@ -2819,6 +3516,12 @@ NOTES: append
     const writable = await fh.createWritable();
     await writable.write(data);
     await writable.close();
+    try {
+      const fl = await fh.getFile();
+      return fl.lastModified || Date.now();
+    } catch {
+      return Date.now();
+    }
   }
 
   async function deleteRelFileFromDir(rootHandle, relPath) {
@@ -2835,11 +3538,15 @@ NOTES: append
     }
   }
 
+  let diskSaveRunning = false;
+
   async function saveProjectToDisk(proj) {
     if (!proj?.dirHandle) {
       showToast(`"${proj?.name || 'Project'}" is not a live-linked folder — use ZIP export instead`);
       return false;
     }
+    if (diskSaveRunning) return false;
+    diskSaveRunning = true;
     try {
       if (typeof proj.dirHandle.queryPermission === 'function') {
         let perm = await proj.dirHandle.queryPermission({ mode: 'readwrite' });
@@ -2854,17 +3561,26 @@ NOTES: append
 
       const dirtyFiles = proj.files.filter(f => f.dirty);
       const deletes = [...new Set(proj.pendingDeletes || [])];
-      let written = 0;
-      let deleted = 0;
+      if (dirtyFiles.length > 0) {
+        showToast(`Saving ${dirtyFiles.length} file(s) to "${proj.name}"...`);
+      }
 
-      for (const f of dirtyFiles) {
-        const payload = f.isBinary ? (f.rawBytes || new Uint8Array(0)) : (f.content || '');
-        await writeRelFileToDir(proj.dirHandle, f.path, payload);
-        f.dirty = false;
-        written++;
+      // Write dirty files concurrently (drastically faster on Windows Defender / FS Access atomic swaps)
+      let written = 0;
+      const BATCH_SIZE = 6;
+      for (let i = 0; i < dirtyFiles.length; i += BATCH_SIZE) {
+        const batch = dirtyFiles.slice(i, i + BATCH_SIZE);
+        await Promise.all(batch.map(async (f) => {
+          const payload = f.isBinary ? (f.rawBytes || new Uint8Array(0)) : (f.content || '');
+          const mtime = await writeRelFileToDir(proj.dirHandle, f.path, payload);
+          f.dirty = false;
+          if (mtime) f.lastModified = mtime;
+          written++;
+        }));
       }
 
       const currentPaths = new Set(proj.files.map(f => f.path));
+      let deleted = 0;
       for (const delPath of deletes) {
         if (!currentPaths.has(delPath)) {
           await deleteRelFileFromDir(proj.dirHandle, delPath);
@@ -2874,8 +3590,12 @@ NOTES: append
 
       proj.pendingDeletes = [];
       proj.dirty = false;
+      // Suppress immediate post-save focus auto-refresh from OS permission/save dialogs
+      lastAutoRefreshAt = Date.now();
       renderTree();
+      renderSyncDetectBar($('reqInput')?.value || '');
       renderSyncPanel();
+      renderSyncPreview();
       const summary = [
         written ? `${written} file(s) written` : '',
         deleted ? `${deleted} deleted` : ''
@@ -2886,6 +3606,8 @@ NOTES: append
       console.error('[ContextStitch] Save to disk failed:', err);
       showToast(`Save failed for "${proj.name}": ${err?.message || 'disk error'}`);
       return false;
+    } finally {
+      diskSaveRunning = false;
     }
   }
 
@@ -2981,7 +3703,7 @@ NOTES: append
     addProjectFromRawEntries(projName, 'zip', rawEntries);
   }
 
-  function addProjectFromRawEntries(name, source, rawEntries, { dirHandle = null, silent = false } = {}) {
+  function addProjectFromRawEntries(name, source, rawEntries, { dirHandle = null, silent = false, skipPersistHandle = false, skipRenderIfUnchanged = false } = {}) {
     const profile = getProfile();
     const td = new TextDecoder('utf-8', { fatal: false });
 
@@ -2996,11 +3718,23 @@ NOTES: append
 
     let changedCount = 0;
     let addedCount = 0;
+    const nextPathSet = new Set(rawEntries.filter(e => e.path).map(e => e.path));
+    let removedCount = 0;
+    if (prevProj) {
+      for (const pf of prevProj.files) {
+        if (!nextPathSet.has(pf.path)) removedCount++;
+      }
+    }
+
+    // Fast bail-out during Auto-Refresh when every single file matched lastModified + size
+    if (skipRenderIfUnchanged && prevProj && removedCount === 0 && rawEntries.length === prevProj.files.length && rawEntries.every(e => Boolean(e.reusePrev))) {
+      return { changedCount: 0, addedCount: 0, removedCount: 0, total: prevProj.files.length };
+    }
 
     // Pre-compile any .gitignore files so initial mode resolution respects them immediately
     const preGiEntries = rawEntries
       .filter(e => e.path && /(^|\/)\.gitignore$/i.test(e.path) && !e.preBinary && !e.unsupported)
-      .map(e => ({ path: e.path, content: td.decode(e.bytes) }));
+      .map(e => ({ path: e.path, content: e.reusePrev ? e.reusePrev.content : td.decode(e.bytes) }));
     const gitignoreRules = compileProjectGitignoreRules(preGiEntries);
     const giContext = { gitignoreRules };
 
@@ -3008,6 +3742,11 @@ NOTES: append
       .filter(e => e.path)
       .sort((a, b) => a.path.localeCompare(b.path))
       .map(e => {
+        if (e.reusePrev) {
+          const reused = e.reusePrev;
+          if (e.fileHandle) reused.fileHandle = e.fileHandle;
+          return reused;
+        }
         const binary = e.preBinary || e.unsupported || isLikelyBinary(e.bytes, e.path);
         const content = binary ? '' : td.decode(e.bytes);
         const prevFile = prevFileMap.get(e.path);
@@ -3023,11 +3762,19 @@ NOTES: append
           mode = prevFile.mode;
         }
 
-        const skelContent = binary ? '' : buildSkeleton(e.path, content);
+        const skelContent = binary
+          ? ''
+          : (prevFile && !prevFile.isBinary && prevFile.content === content ? prevFile.skelContent : buildSkeleton(e.path, content));
+        const skelTokens = binary
+          ? 0
+          : (prevFile && !prevFile.isBinary && prevFile.content === content ? prevFile.skelTokens : estimateTokens(skelContent));
+
         return {
           id: prevFile ? prevFile.id : ('f_' + (uidCounter++)),
           path: e.path,
           size: e.size,
+          lastModified: e.lastModified || 0,
+          fileHandle: e.fileHandle || prevFile?.fileHandle || null,
           content,
           isBinary: binary,
           rawBytes: (binary && !e.zipCompBytes && e.bytes?.length && e.bytes.length <= 25 * 1024 * 1024) ? e.bytes : null,
@@ -3037,7 +3784,7 @@ NOTES: append
           mode,
           fullTokens: binary ? 0 : estimateTokens(content),
           skelContent,
-          skelTokens: binary ? 0 : estimateTokens(skelContent)
+          skelTokens
         };
       });
 
@@ -3069,13 +3816,35 @@ NOTES: append
       if (!silent) showToast(`Added "${name}" (${files.length} files)`);
     }
 
-    if (!selectedFileId && files.length > 0) {
+    // Restore last edited/selected file if it belongs to this project
+    const lastPath = profile?.lastSelectedPath || '';
+    const lastMatch = lastPath
+      ? files.find(f => !f.isBinary && `${name}/${f.path}`.toLowerCase() === lastPath.toLowerCase())
+      : null;
+    if (lastMatch) {
+      selectedFileId = lastMatch.id;
+      // Ensure parent folders of last file are expanded
+      const parts = lastMatch.path.split('/');
+      let acc = '';
+      for (let i = 0; i < parts.length - 1; i++) {
+        acc = acc ? `${acc}/${parts[i]}` : parts[i];
+        projObj.collapsedDirs.delete(acc);
+      }
+    } else if (!selectedFileId && files.length > 0) {
       const firstText = files.find(f => !f.isBinary);
       if (firstText) selectedFileId = firstText.id;
     }
 
-    renderAll();
-    return { changedCount, addedCount, total: files.length };
+    if (projObj.dirHandle && !skipPersistHandle) {
+      pendingSavedFolders = pendingSavedFolders.filter(x => x.name !== name);
+      persistLiveFolderHandles();
+    }
+
+    if (!(skipRenderIfUnchanged && prevProj && changedCount === 0 && addedCount === 0 && removedCount === 0)) {
+      renderAll();
+      renderReconnectBar();
+    }
+    return { changedCount, addedCount, removedCount, total: files.length };
   }
 
   async function readAllDirectoryEntries(dirEntry, prefix = '') {
@@ -3102,18 +3871,28 @@ NOTES: append
     return results;
   }
 
-  async function readDirectoryHandle(dirHandle, prefix = '') {
+  async function readDirectoryHandle(dirHandle, prefix = '', prevFileMap = null) {
     const results = [];
     for await (const [entryName, handle] of dirHandle.entries()) {
       const relPath = prefix ? `${prefix}/${entryName}` : entryName;
       if (handle.kind === 'directory') {
         if (shouldPruneDirName(entryName)) continue;
-        const sub = await readDirectoryHandle(handle, relPath);
+        const sub = await readDirectoryHandle(handle, relPath, prevFileMap);
         results.push(...sub);
       } else if (handle.kind === 'file') {
         const file = await handle.getFile();
+        const prev = prevFileMap ? prevFileMap.get(relPath) : null;
+        if (prev && !prev.dirty && prev.lastModified && prev.lastModified === file.lastModified && prev.size === file.size) {
+          results.push({ path: relPath, size: file.size, lastModified: file.lastModified, fileHandle: handle, reusePrev: prev });
+          continue;
+        }
+        // Never haul large binary files (.zip, .png, .jpg, .wav, .db, etc.) into RAM during live folder scans
+        if (BINARY_EXTS.has(getExt(relPath))) {
+          results.push({ path: relPath, size: file.size, lastModified: file.lastModified, fileHandle: handle, bytes: new Uint8Array(0), preBinary: true });
+          continue;
+        }
         const buf = await file.arrayBuffer();
-        results.push({ path: relPath, size: file.size, bytes: new Uint8Array(buf) });
+        results.push({ path: relPath, size: file.size, lastModified: file.lastModified, fileHandle: handle, bytes: new Uint8Array(buf) });
       }
     }
     return results;
@@ -3125,10 +3904,15 @@ NOTES: append
       return false;
     }
     try {
-      const rawEntries = await readDirectoryHandle(proj.dirHandle, '');
-      const res = addProjectFromRawEntries(proj.name, 'folder', rawEntries, { dirHandle: proj.dirHandle, silent: true });
-      const msg = (res.changedCount || res.addedCount)
-        ? `Refreshed "${proj.name}" (${res.changedCount} changed, ${res.addedCount} new)`
+      const prevMap = new Map(proj.files.map(f => [f.path, f]));
+      const rawEntries = await readDirectoryHandle(proj.dirHandle, '', prevMap);
+      const res = addProjectFromRawEntries(proj.name, 'folder', rawEntries, {
+        dirHandle: proj.dirHandle,
+        silent: true,
+        skipRenderIfUnchanged: true
+      });
+      const msg = (res.changedCount || res.addedCount || res.removedCount)
+        ? `Refreshed "${proj.name}" (${res.changedCount} changed, ${res.addedCount} new${res.removedCount ? `, ${res.removedCount} removed` : ''})`
         : `Refreshed "${proj.name}" (up to date)`;
       showToast(msg);
       return true;
@@ -3146,8 +3930,13 @@ NOTES: append
     let totalAdded = 0;
     for (const p of live) {
       try {
-        const rawEntries = await readDirectoryHandle(p.dirHandle, '');
-        const res = addProjectFromRawEntries(p.name, 'folder', rawEntries, { dirHandle: p.dirHandle, silent: true });
+        const prevMap = new Map(p.files.map(f => [f.path, f]));
+        const rawEntries = await readDirectoryHandle(p.dirHandle, '', prevMap);
+        const res = addProjectFromRawEntries(p.name, 'folder', rawEntries, {
+          dirHandle: p.dirHandle,
+          silent: true,
+          skipRenderIfUnchanged: true
+        });
         totalChanged += res.changedCount;
         totalAdded += res.addedCount;
       } catch (err) {
@@ -3155,6 +3944,51 @@ NOTES: append
       }
     }
     showToast(`Refreshed ${live.length} folder(s) • ${totalChanged} changed, ${totalAdded} new`);
+  }
+
+  let autoRefreshRunning = false;
+  let lastAutoRefreshAt = 0;
+
+  async function autoRefreshCleanLiveProjects() {
+    if (autoRefreshRunning || diskSaveRunning || !getProfile().autoRefresh) return;
+    const now = Date.now();
+    if (now - lastAutoRefreshAt < 4000) return;
+    const cleanLive = projects.filter(p => p.dirHandle && !p.dirty);
+    if (!cleanLive.length) return;
+
+    autoRefreshRunning = true;
+    lastAutoRefreshAt = now;
+    let totalChanged = 0;
+    let totalAdded = 0;
+    let totalRemoved = 0;
+    try {
+      for (const p of cleanLive) {
+        try {
+          if (typeof p.dirHandle.queryPermission === 'function') {
+            const perm = await p.dirHandle.queryPermission({ mode: 'read' });
+            if (perm !== 'granted') continue;
+          }
+          const prevMap = new Map(p.files.map(f => [f.path, f]));
+          const rawEntries = await readDirectoryHandle(p.dirHandle, '', prevMap);
+          const res = addProjectFromRawEntries(p.name, 'folder', rawEntries, {
+            dirHandle: p.dirHandle,
+            silent: true,
+            skipPersistHandle: true,
+            skipRenderIfUnchanged: true
+          });
+          totalChanged += res.changedCount;
+          totalAdded += res.addedCount;
+          totalRemoved += res.removedCount || 0;
+        } catch (err) {
+          console.warn('[ContextStitch] Auto-refresh skipped for', p.name, err);
+        }
+      }
+      if (totalChanged > 0 || totalAdded > 0 || totalRemoved > 0) {
+        showToast(`Auto-refreshed • ${totalChanged} changed, ${totalAdded} new${totalRemoved ? `, ${totalRemoved} removed` : ''}`);
+      }
+    } finally {
+      autoRefreshRunning = false;
+    }
   }
 
   function ingestLooseFilesSmart(rawEntries) {
@@ -3344,7 +4178,9 @@ NOTES: append
         }
       }
     }
-    const lines = [proj.name + '/'];
+    const role = getProjectRole(proj);
+    const roleSuffix = role !== 'code' ? ` [${role}]` : '';
+    const lines = [proj.name + '/' + roleSuffix];
     function walk(node, prefix) {
       const keys = Object.keys(node).sort((a, b) => {
         const aDir = typeof node[a] === 'object';
@@ -3368,16 +4204,33 @@ NOTES: append
     return lines.join('\n');
   }
 
+  function buildMissionContractBlock(profile) {
+    const mode = profile.missionMode || 'dev';
+    if (mode === 'copilot') {
+      return [
+        '## Mission Contract (Architect / Template Co-Pilot)',
+        '1. **Inspect Before Assuming:** Review `Code` skeletons and `Reference Data` first. If any schema, setting key, or handler detail is hidden in a skeleton, request the exact file or `:start-end` slice via `contextstitch-request` before guessing.',
+        '2. **Populate Active Templates:** Fill any files listed under `## Active Templates` while preserving their section headers (`[Section]` / `# Heading`), field structure, and embedded system constraints verbatim.',
+        '3. **System Configuration & Integration:** Recommend concrete configuration/settings values grounded directly in the loaded codebase\'s real keys and capabilities.',
+        '4. **System Evolution Proposals:** Split improvement ideas into **(a) Instance-Specific Hooks** tailored to this artifact and **(b) Reusable System Upgrades** that benefit future artifacts across the workspace (ready to apply via `contextstitch-patch` if approved).\n'
+      ].join('\n');
+    }
+    if (mode === 'custom' && profile.customMission && profile.customMission.trim()) {
+      return `## Mission Contract\n${profile.customMission.trim()}\n`;
+    }
+    return '';
+  }
+
   function generateMarkdown() {
     const profile = getProfile();
     const parts = [];
     parts.push(`# Context Pack (${store.activeProfile})`);
-    parts.push(`> Generated locally with ContextStitch v1.6.4 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
+    parts.push(`> Generated locally with ContextStitch v1.7.3 • ${formatLocalTimestamp(false)} • ${projects.length} project(s)\n`);
 
     const hasPartial = projects.some(p => p.files.some(f => !f.isBinary && (f.mode === 'skel' || f.mode === 'skip')));
     if (profile.includeAiHint !== false && projects.length > 0) {
       const hintLines = [
-        '> **ContextStitch AI Sync Protocol (v1.6):**',
+        '> **ContextStitch AI Sync Protocol (v1.7):**',
         hasPartial
           ? '> - **Need Full Code?** Files marked `(skeleton)` show structure with `L<line>:` numbers (some files may be omitted). End your reply with a `contextstitch-request` block (`project/path` or `project/path:start-end`):'
           : '> - **Need Specific Slices?** End your reply with a `contextstitch-request` block (`project/path` or `project/path:start-end`):',
@@ -3399,6 +4252,11 @@ NOTES: append
       parts.push(hintLines.join('\n'));
     }
 
+    const missionBlock = buildMissionContractBlock(profile);
+    if (missionBlock) {
+      parts.push(missionBlock);
+    }
+
     if (profile.archNotes && profile.archNotes.trim()) {
       parts.push(`## Architecture Notes & Shared Contract\n${profile.archNotes.trim()}\n`);
     }
@@ -3414,10 +4272,7 @@ NOTES: append
       }
     }
 
-    for (const p of projects) {
-      const activeFiles = p.files.filter(f => f.mode !== 'skip');
-      if (!activeFiles.length) continue;
-      parts.push(`## Project: ${p.name}\n`);
+    const emitFilesForProject = (p, activeFiles) => {
       for (const f of activeFiles) {
         const ext = getExt(f.path) || 'text';
         const tag = f.mode === 'skel' ? 'skeleton' : 'full';
@@ -3425,6 +4280,35 @@ NOTES: append
         const fence = getSafeFence(body);
         parts.push(`### \`${p.name}/${f.path}\` (${tag})\n${fence}${ext}\n${body}\n${fence}\n`);
       }
+    };
+
+    const templateProjs = projects
+      .map(p => ({ p, active: p.files.filter(f => f.mode !== 'skip') }))
+      .filter(x => x.active.length > 0 && getProjectRole(x.p) === 'template');
+    const dataProjs = projects
+      .map(p => ({ p, active: p.files.filter(f => f.mode !== 'skip') }))
+      .filter(x => x.active.length > 0 && getProjectRole(x.p) === 'data');
+    const codeProjs = projects
+      .map(p => ({ p, active: p.files.filter(f => f.mode !== 'skip') }))
+      .filter(x => x.active.length > 0 && getProjectRole(x.p) === 'code');
+
+    if (templateProjs.length > 0) {
+      parts.push(`## Active Templates\n> Target blueprints/forms to populate or follow verbatim — do not treat as source code to refactor.\n`);
+      for (const { p, active } of templateProjs) {
+        emitFilesForProject(p, active);
+      }
+    }
+
+    if (dataProjs.length > 0) {
+      parts.push(`## Reference Data\n`);
+      for (const { p, active } of dataProjs) {
+        emitFilesForProject(p, active);
+      }
+    }
+
+    for (const { p, active } of codeProjs) {
+      parts.push(`## Project: ${p.name}\n`);
+      emitFilesForProject(p, active);
     }
 
     return parts.join('\n');
@@ -3453,6 +4337,9 @@ NOTES: append
     $('chkAiHint').checked = p.includeAiHint !== false;
     $('chkGitignore').checked = p.useGitignore !== false;
     $('chkHideSkipped').checked = p.hideSkipped !== false;
+    $('chkAutoRefresh').checked = Boolean(p.autoRefresh);
+    $('missionSelect').value = p.missionMode || 'dev';
+    $('customMission').value = p.customMission || '';
     renderLockState();
   }
 
@@ -3517,6 +4404,10 @@ NOTES: append
       refAllBtn.style.display = liveCount > 0 ? 'inline-flex' : 'none';
       refAllBtn.textContent = liveCount > 1 ? `↻ Refresh (${liveCount})` : '↻ Refresh';
     }
+    const autoRefWrap = $('autoRefreshWrap');
+    if (autoRefWrap) {
+      autoRefWrap.style.display = liveCount > 0 ? 'inline-flex' : 'none';
+    }
     renderLockState();
 
     if (!projects.length) {
@@ -3565,6 +4456,13 @@ NOTES: append
         `;
       };
 
+      const subManifests = listSubProjectManifests(p.files);
+      const multiPkg = subManifests.length > 1 && !subManifests.some(m => m.prefix === '');
+      const subManifestByDir = new Map(
+        subManifests.filter(m => m.prefix).map(m => [m.prefix.replace(/\/$/, ''), m])
+      );
+      const dirtySubPrefixes = new Set(getDirtySubProjects(p).map(m => m.prefix));
+
       const renderDirNode = (node, depth) => {
         let out = '';
         const sortedDirs = [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -3573,14 +4471,28 @@ NOTES: append
           const subActive = subFiles.filter(x => x.mode !== 'skip').length;
           const isCollapsed = !q && p.collapsedDirs.has(dir.path);
           const padLeft = 10 + depth * 14;
+          const subM = subManifestByDir.get(dir.path);
+          const subDirty = subM ? dirtySubPrefixes.has(subM.prefix) : false;
+          const subDirtyDot = subDirty
+            ? `<span class="proj-dirty dir-dirty" title="Modified inside ${escapeHtml(dir.name)}"></span>`
+            : '';
+          const subVerPill = subM
+            ? `<span class="dir-ver${subDirty ? ' is-mod' : ''}" data-bump-sub="${escapeHtml(dir.path)}" data-pid="${p.id}" data-stop="1" title="Bump ONLY ${escapeHtml(dir.name)} (+0.0.1 / +0.1 / custom)">v${escapeHtml(subM.version)}</span>`
+            : '';
+          const subZipBtn = subM
+            ? `<button class="dir-act-btn" data-zip-sub="${escapeHtml(dir.path)}" data-pid="${p.id}" title="Export ONLY ${escapeHtml(dir.name)} as ${escapeHtml(dir.name)}-v${escapeHtml(subM.version)}.zip">ZIP</button>`
+            : '';
           out += `
             <div class="dir-row${subActive === 0 ? ' dir-all-skip' : ''}" data-toggle-dir="${escapeHtml(dir.path)}" data-pid="${p.id}" style="padding-left:${padLeft}px;">
               <div class="dir-title-wrap">
                 <span class="dir-caret">${isCollapsed ? '▸' : '▾'}</span>
+                ${subDirtyDot}
                 <span class="dir-name" title="${escapeHtml(dir.path)}/">${escapeHtml(dir.name)}/</span>
+                ${subVerPill}
                 <span class="dir-count">${subActive}/${subFiles.length}</span>
               </div>
               <div class="dir-actions" data-stop="1">
+                ${subZipBtn}
                 <button class="dir-act-btn" data-dir-bulk="full" data-pid="${p.id}" data-dir="${escapeHtml(dir.path)}" title="Set folder to Full">F</button>
                 <button class="dir-act-btn" data-dir-bulk="skel" data-pid="${p.id}" data-dir="${escapeHtml(dir.path)}" title="Set folder to Skeleton">S</button>
                 <button class="dir-act-btn" data-dir-bulk="skip" data-pid="${p.id}" data-dir="${escapeHtml(dir.path)}" title="Skip entire folder">×</button>
@@ -3622,9 +4534,19 @@ NOTES: append
           </div>`;
       }
 
-      const verBadge = p.version
-        ? `<span class="proj-ver" data-bump-proj="${p.id}" title="Click to bump project version">v${escapeHtml(p.version)}</span>`
-        : '';
+      let verBadge = '';
+      if (multiPkg) {
+        const modCnt = dirtySubPrefixes.size;
+        const lbl = modCnt > 0 ? `${subManifests.length} pkgs • ${modCnt} mod` : `${subManifests.length} pkgs`;
+        const tip = modCnt > 0
+          ? `${modCnt} modified sub-project(s) — click to auto-bump ONLY modified packages (+0.0.1 / +0.1) or pick one`
+          : `${subManifests.length} independent sub-projects — click a subfolder's vX.Y.Z pill or click here to pick one`;
+        verBadge = `<span class="proj-ver${modCnt > 0 ? ' is-mod' : ''}" data-bump-proj="${p.id}" title="${escapeHtml(tip)}">${lbl}</span>`;
+      } else if (p.version) {
+        verBadge = `<span class="proj-ver${p.dirty ? ' is-mod' : ''}" data-bump-proj="${p.id}" title="Click to bump version (+0.0.1 / +0.1 / custom)">v${escapeHtml(p.version)}</span>`;
+      }
+      const roleMeta = roleBadgeMeta(getProjectRole(p));
+      const roleBadge = `<span class="proj-role ${roleMeta.cls}" data-cycle-role="${p.id}" data-stop="1" title="${escapeHtml(roleMeta.tip)}">${roleMeta.label}</span>`;
       const useGi = profile.useGitignore !== false;
       const giSkipped = (useGi && p.gitignoreRules?.length)
         ? p.files.filter(f => f.mode === 'skip' && !f.isBinary && shouldIgnoreByGitignore(f.path, p)).length
@@ -3648,6 +4570,7 @@ NOTES: append
               <span style="color:var(--text-dim);font-size:11px;">${p.collapsed ? '▸' : '▾'}</span>
               ${dirtyDot}
               <span class="proj-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+              ${roleBadge}
               ${verBadge}
               ${giBadge}
               <span class="proj-badge">${activeCount}/${p.files.length} • ${projTokens.toLocaleString()}t</span>
@@ -3671,7 +4594,12 @@ NOTES: append
     const profile = getProfile();
     const md = generateMarkdown();
     lastOutputText = md;
-    $('outputArea').value = md;
+    if (activeTab === 'output') {
+      $('outputArea').value = md;
+      outputAreaDirty = false;
+    } else {
+      outputAreaDirty = true;
+    }
 
     let totalFiles = 0;
     let includedFiles = 0;
@@ -4227,14 +5155,42 @@ NOTES: append
       const t = line.trim();
       if (!t || t.startsWith('#') || t.startsWith('//')) continue;
 
-      // bump: project -> 1.2.0
-      const bm = t.match(/^(?:bump|version)\s*:\s*([^\s->=]+)(?:\s*(?:->|=>|to|=)\s*v?([0-9A-Za-z._-]+))?$/i);
+      // bump: project (or sub-project) -> 1.2.0 | +0.0.1 | +0.1 | patch | minor
+      const bm = t.match(/^(?:bump|version)\s*:\s*(.+?)(?:\s*(?:->|=>|to|=)\s*([+0-9A-Za-z._-]+))?$/i);
       if (bm) {
-        const proj = findProjectByNameLoose(bm[1]);
-        if (proj) {
-          const curVer = proj.version || detectProjectVersion(proj.files) || '1.0.0';
-          const nextVer = bm[2] ? bm[2].replace(/^v/i, '') : incrementPatchVersion(curVer);
-          const dk = `bump:${proj.id}:${nextVer}`;
+        const rawTarget = bm[1].trim().replace(/^["'`]+|["'`]+$/g, '');
+        const rawStep = (bm[2] || '').trim();
+        let targetProj = findProjectByNameLoose(rawTarget);
+        let scopePrefix = '';
+        let displayName = targetProj ? targetProj.name : '';
+        let curVer = targetProj ? (targetProj.version || detectProjectVersion(targetProj.files) || '1.0.0') : '';
+
+        // Also match sub-projects inside multi-package parent folders (e.g. "web-client" or "Workspace/web-client")
+        if (!targetProj) {
+          const cleanTarget = rawTarget.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase();
+          for (const p of projects) {
+            const subs = listSubProjectManifests(p.files);
+            const hit = subs.find(m => {
+              if (!m.prefix) return false;
+              const subSlug = m.name.toLowerCase();
+              const fullSlug = `${p.name}/${m.name}`.toLowerCase();
+              const leafSlug = subSlug.split('/').pop();
+              return cleanTarget === subSlug || cleanTarget === fullSlug || cleanTarget === leafSlug || normalizeProjectBase(cleanTarget) === normalizeProjectBase(leafSlug);
+            });
+            if (hit) {
+              targetProj = p;
+              scopePrefix = hit.prefix;
+              displayName = `${p.name}/${hit.name}`;
+              curVer = hit.version;
+              break;
+            }
+          }
+        }
+
+        if (targetProj) {
+          const nextVer = resolveVersionInput(curVer, rawStep);
+          const dk = `bump:${targetProj.id}:${scopePrefix}:${nextVer}`;
+          const scopeNote = scopePrefix ? ' ONLY inside "' + scopePrefix + '"' : '';
           if (!seenDirKeys.has(dk)) {
             seenDirKeys.add(dk);
             updates.push({
@@ -4242,13 +5198,13 @@ NOTES: append
               kind: 'bump',
               checked: true,
               disabled: false,
-              label: `${proj.name}: v${curVer} -> v${nextVer}`,
+              label: `${displayName}: v${curVer} -> v${nextVer}`,
               badge: 'BUMP',
               badgeClass: 'bump',
               warning: null,
               error: null,
-              preview: `Project: ${proj.name}\nCurrent version: v${curVer}\nTarget version: v${nextVer}\n\nUpdates manifest.json / package.json / pyproject.toml and EXT_VERSION / __version__ / VERSION constants.`,
-              data: { projId: proj.id, projName: proj.name, targetVersion: nextVer },
+              preview: `Target: ${displayName}\nCurrent version: v${curVer}\nTarget version: v${nextVer}\n\nUpdates manifest.json / package.json / pyproject.toml and EXT_VERSION / __version__ / VERSION constants${scopeNote}.`,
+              data: { projId: targetProj.id, projName: displayName, scopePrefix, targetVersion: nextVer },
             });
           }
         }
@@ -4844,7 +5800,7 @@ NOTES: append
           pushIfValid(t);
           continue;
         }
-        const tokRe = /(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,8}(?:(?::|#L?)\d+(?:(?:-|–|\.\.)L?\d+)?)?|\b[A-Za-z0-9_-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|c|h|cpp|cc|cxx|hpp|hh|hxx|java|cs|go|rs|kt|swift|php|rb|vue|svelte|css|scss|html|json|md|txt|bat|sh|sql|yaml|yml|toml|xml)\b(?:(?::|#L?)\d+(?:(?:-|–|\.\.)L?\d+)?)?/gi;
+        const tokRe = /(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,8}(?:(?::|#L?)\d+(?:(?:-|–|\.\.)L?\d+)?)?|\b[A-Za-z0-9_-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|c|h|cpp|cc|cxx|hpp|hh|hxx|java|cs|go|rs|kt|swift|php|rb|vue|svelte|css|scss|html|json|md|txt|bat|sh|sql|yaml|yml|toml|xml|jsonl|ndjson)\b(?:(?::|#L?)\d+(?:(?:-|–|\.\.)L?\d+)?)?/gi;
         while ((m = tokRe.exec(t)) !== null) {
           pushIfValid(m[0]);
         }
@@ -4970,6 +5926,8 @@ NOTES: append
         existing.dirty = true;
         proj.version = detectProjectVersion(proj.files) || proj.version;
         proj.dirty = true;
+        selectedFileId = existing.id;
+        rememberSelectedFile(proj.name, existing.path);
         appliedPatches++;
         didApplyThis = true;
       } else if (u.kind === 'file' && u.data) {
@@ -5008,6 +5966,11 @@ NOTES: append
         }
         proj.version = detectProjectVersion(proj.files) || proj.version;
         proj.dirty = true;
+        const appliedTarget = proj.files.find(f => f.path === u.data.relPath);
+        if (appliedTarget) {
+          selectedFileId = appliedTarget.id;
+          rememberSelectedFile(proj.name, appliedTarget.path);
+        }
         appliedFiles++;
         didApplyThis = true;
       } else if (u.kind === 'delete' && u.data) {
@@ -5036,6 +5999,8 @@ NOTES: append
         targetFile.skelTokens = targetFile.isBinary ? 0 : estimateTokens(targetFile.skelContent);
         proj.files.sort((a, b) => a.path.localeCompare(b.path));
         proj.dirty = true;
+        selectedFileId = targetFile.id;
+        rememberSelectedFile(proj.name, targetFile.path);
         appliedRenames++;
         didApplyThis = true;
       } else if (u.kind === 'ignore' && u.data) {
@@ -5052,7 +6017,7 @@ NOTES: append
       } else if (u.kind === 'bump' && u.data) {
         const proj = projects.find(p => p.id === u.data.projId);
         if (!proj) continue;
-        bumpProjectVersion(proj, u.data.targetVersion);
+        bumpProjectVersion(proj, u.data.targetVersion, u.data.scopePrefix || '');
         appliedBumps++;
         didApplyThis = true;
       }
@@ -5105,7 +6070,7 @@ NOTES: append
 
     const parts = [];
     parts.push(`# Focused Full Context (${store.activeProfile})`);
-    parts.push(`> Generated locally with ContextStitch v1.6.4 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
+    parts.push(`> Generated locally with ContextStitch v1.7.3 • ${formatLocalTimestamp(false)} • ${active.length} requested item(s) in FULL\n`);
 
     for (const it of active) {
       const ext = getExt(it.file.path) || 'text';
@@ -5309,6 +6274,15 @@ NOTES: append
     $('btnSyncApply').disabled = activeUpdates.length === 0;
     $('btnSyncUndo').disabled = undoStack.length === 0;
     $('btnSyncUndo').textContent = undoStack.length > 1 ? `↩ Undo (${undoStack.length})` : '↩ Undo';
+    const bumpDirtyBtn = $('btnSyncBumpDirty');
+    if (bumpDirtyBtn) {
+      const dirtyTargetCount = dirtyProjects.reduce((acc, p) => {
+        const ds = getDirtySubProjects(p);
+        return acc + (ds.length > 0 ? ds.length : (p.version ? 1 : 0));
+      }, 0);
+      bumpDirtyBtn.disabled = dirtyTargetCount === 0;
+      bumpDirtyBtn.textContent = dirtyTargetCount > 1 ? `+v Mod (${dirtyTargetCount})` : '+v Mod';
+    }
     const saveBtn = $('btnSyncSaveDisk');
     const zipBtn = $('btnSyncDownloadZips');
     const canSaveDisk = dirtyLiveProjects.length > 0;
@@ -5515,11 +6489,25 @@ NOTES: append
   $('fileInput').addEventListener('change', (e) => { handleFileListInput(e.target.files, false); e.target.value = ''; });
 
   $('btnLoadDemo').addEventListener('click', loadDemoWorkspace);
-  $('btnClearAll').addEventListener('click', () => {
+  $('btnClearAll').addEventListener('click', async () => {
     projects = [];
     selectedFileId = null;
     renderAll();
+    const saved = await idbGetSavedFolders(store.activeProfile);
+    pendingSavedFolders = saved;
+    renderReconnectBar();
     showToast('Workspace cleared');
+  });
+
+  $('btnReconnectFolders').addEventListener('click', () => {
+    restoreSavedFoldersForProfile({ interactive: true });
+  });
+
+  $('btnForgetFolders').addEventListener('click', async () => {
+    pendingSavedFolders = [];
+    await persistLiveFolderHandles();
+    renderReconnectBar();
+    showToast(`Cleared saved folder shortcut for "${store.activeProfile}"`);
   });
 
   $('btnToggleDrawer').addEventListener('click', () => {
@@ -5557,6 +6545,55 @@ NOTES: append
     getProfile().budget = Number(e.target.value) || 32000;
     saveStore();
     renderOutputAndStats();
+  });
+
+  $('missionSelect').addEventListener('change', (e) => {
+    const mode = e.target.value;
+    getProfile().missionMode = mode;
+    saveStore();
+    renderOutputAndStats();
+    if (mode === 'custom' && !$('drawer').classList.contains('open')) {
+      $('drawer').classList.add('open');
+      $('btnToggleDrawer').classList.add('btn-active');
+      $('customMission').focus();
+    }
+    const labels = { dev: 'Dev / Patch', copilot: 'Architect / Co-Pilot', custom: 'Custom Mission' };
+    showToast(`Mission Lens: ${labels[mode] || mode}`);
+  });
+
+  $('customMission').addEventListener('input', (e) => {
+    getProfile().customMission = e.target.value;
+    saveStore();
+    renderOutputAndStats();
+  });
+
+  $('chkAutoRefresh').addEventListener('change', (e) => {
+    getProfile().autoRefresh = e.target.checked;
+    saveStore();
+    showToast(e.target.checked
+      ? 'Auto-Refresh enabled (syncs clean live folders on tab focus)'
+      : 'Auto-Refresh disabled');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') autoRefreshCleanLiveProjects();
+  });
+  window.addEventListener('focus', () => {
+    autoRefreshCleanLiveProjects();
+  });
+
+  // Multi-tab localStorage live sync (prevents stale tabs from overwriting newer profile changes)
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    try {
+      const incoming = JSON.parse(e.newValue);
+      if (!incoming || !incoming.profiles || !Object.keys(incoming.profiles).length) return;
+      store = incoming;
+      renderProfileControls();
+      applyActiveProfileToProjects({ respectPathModes: true });
+      renderTree();
+      renderOutputAndStats();
+    } catch {}
   });
 
   $('chkTree').addEventListener('change', (e) => {
@@ -5608,6 +6645,7 @@ NOTES: append
     rebuildAllSkeletons();
     applyActiveProfileToProjects({ respectPathModes: true });
     renderAll();
+    restoreSavedFoldersForProfile({ interactive: false });
   });
 
   $('btnNewProfile').addEventListener('click', () => {
@@ -5623,6 +6661,12 @@ NOTES: append
         compactCss: true,
         includeAiHint: true,
         useGitignore: true,
+        hideSkipped: true,
+        locked: false,
+        autoRefresh: false,
+        missionMode: 'dev',
+        customMission: '',
+        projectRoles: {},
         pathModes: {}
       };
     }
@@ -5647,6 +6691,12 @@ NOTES: append
         compactCss: true,
         includeAiHint: true,
         useGitignore: true,
+        hideSkipped: true,
+        locked: false,
+        autoRefresh: false,
+        missionMode: 'dev',
+        customMission: '',
+        projectRoles: {},
         pathModes: {}
       };
       saveStore();
@@ -5660,12 +6710,14 @@ NOTES: append
 
     if (!confirm(`Delete profile "${curName}"? This removes its saved notes, ignore rules, and file modes.`)) return;
     delete store.profiles[curName];
+    idbDeleteProfileFolders(curName);
     store.activeProfile = Object.keys(store.profiles)[0];
     saveStore();
     renderProfileControls();
     rebuildAllSkeletons();
     applyActiveProfileToProjects({ respectPathModes: true });
     renderAll();
+    restoreSavedFoldersForProfile({ interactive: false });
     showToast(`Deleted "${curName}" • Switched to "${store.activeProfile}"`);
   });
 
@@ -5704,6 +6756,10 @@ NOTES: append
         useGitignore: prof.useGitignore !== false,
         hideSkipped: prof.hideSkipped !== false,
         locked: prof.locked !== false,
+        autoRefresh: Boolean(prof.autoRefresh),
+        missionMode: ['dev', 'copilot', 'custom'].includes(prof.missionMode) ? prof.missionMode : 'dev',
+        customMission: typeof prof.customMission === 'string' ? prof.customMission : '',
+        projectRoles: (prof.projectRoles && typeof prof.projectRoles === 'object') ? prof.projectRoles : {},
         pathModes: (prof.pathModes && typeof prof.pathModes === 'object') ? prof.pathModes : {}
       };
       store.activeProfile = name;
@@ -5845,6 +6901,44 @@ NOTES: append
       return;
     }
 
+    const subZipBtn = e.target.closest('[data-zip-sub]');
+    if (subZipBtn) {
+      e.stopPropagation();
+      const proj = projects.find(p => p.id === subZipBtn.dataset.pid);
+      const dirPath = subZipBtn.dataset.zipSub;
+      if (proj && dirPath) {
+        exportProjectAsZip(proj, { scopePrefix: dirPath + '/', subName: dirPath.split('/').pop() });
+      }
+      return;
+    }
+
+    const subBumpBtn = e.target.closest('[data-bump-sub]');
+    if (subBumpBtn) {
+      e.stopPropagation();
+      const proj = projects.find(p => p.id === subBumpBtn.dataset.pid);
+      const dirPath = subBumpBtn.dataset.bumpSub;
+      if (proj && dirPath) {
+        const prefix = dirPath + '/';
+        const manifests = listSubProjectManifests(proj.files);
+        const subM = manifests.find(m => m.prefix === prefix);
+        const cur = subM?.version || '1.0.0';
+        const patchNext = incrementPatchVersion(cur);
+        const minorNext = incrementMinorVersion(cur);
+        const input = prompt(
+          `Bump "${dirPath}" (current: v${cur})\n• Patch (+0.0.1): v${patchNext}\n• Minor (+0.1): v${minorNext}\n\nEnter a version, "+0.0.1", or "+0.1":`,
+          patchNext
+        );
+        if (input && input.trim()) {
+          const resolved = resolveVersionInput(cur, input.trim());
+          captureUndoSnapshot(`Bump ${dirPath} -> v${resolved}`);
+          const res = bumpProjectVersion(proj, resolved, prefix);
+          renderAll();
+          showToast(`Bumped "${dirPath}" v${res.prev} -> v${res.next} (${res.touched} file(s) updated)`);
+        }
+      }
+      return;
+    }
+
     const zipBtn = e.target.closest('[data-zip-proj]');
     if (zipBtn) {
       e.stopPropagation();
@@ -5853,18 +6947,81 @@ NOTES: append
       return;
     }
 
+    const roleBtn = e.target.closest('[data-cycle-role]');
+    if (roleBtn) {
+      e.stopPropagation();
+      const proj = projects.find(p => p.id === roleBtn.dataset.cycleRole);
+      if (proj) {
+        const nextRole = cycleProjectRole(proj);
+        renderAll();
+        showToast(`"${proj.name}" role set to ${nextRole.toUpperCase()}`);
+      }
+      return;
+    }
+
     const bumpBtn = e.target.closest('[data-bump-proj]');
     if (bumpBtn) {
       e.stopPropagation();
       const proj = projects.find(p => p.id === bumpBtn.dataset.bumpProj);
       if (proj) {
-        const cur = proj.version || detectProjectVersion(proj.files) || '1.0.0';
-        const suggested = incrementPatchVersion(cur);
-        const input = prompt(`Set new version for "${proj.name}" (current: v${cur}):`, suggested);
+        const manifests = listSubProjectManifests(proj.files);
+        let scopePrefix = '';
+        let targetLabel = proj.name;
+        let cur = proj.version || detectProjectVersion(proj.files) || '1.0.0';
+
+        if (manifests.length > 1) {
+          const dirtySubs = getDirtySubProjects(proj);
+          const dirtySet = new Set(dirtySubs.map(m => m.prefix));
+          const listTxt = manifests.map((m, i) => `${i + 1}) ${m.name} (v${m.version})${dirtySet.has(m.prefix) ? '  [MODIFIED]' : ''}`).join('\n');
+          const modPrompt = dirtySubs.length > 0
+            ? `\nType "+0.0.1" (patch) or "+0.1" (minor) to bump ONLY the ${dirtySubs.length} modified package(s) — untouched stay unchanged.\nOr enter a number (1-${manifests.length}) to bump one specific package:`
+            : `\nUntouched packages stay unchanged. Enter a number (1-${manifests.length}) to bump ONE package:`;
+          const pick = prompt(
+            `"${proj.name}" contains ${manifests.length} sub-projects:\n${listTxt}${modPrompt}`,
+            dirtySubs.length > 0 ? '+0.0.1' : '1'
+          );
+          if (!pick || !pick.trim()) return;
+          const cleanPick = pick.trim();
+
+          if (/^(?:mod|dirty|patch|minor|major|\+0\.0\.1|\+0\.1(?:\.0)?|\+1(?:\.0(?:\.0)?)?|\+p|\+m|p|m)$/i.test(cleanPick)) {
+            if (dirtySubs.length === 0) {
+              showToast('No modified sub-projects to auto-bump — untouched versions stay unchanged');
+              return;
+            }
+            const step = /^(?:mod|dirty)$/i.test(cleanPick) ? '+0.0.1' : cleanPick;
+            captureUndoSnapshot(`Auto-bump ${dirtySubs.length} modified package(s) (${step})`);
+            const results = bumpDirtySubProjects(proj, step);
+            renderAll();
+            const summary = results.map(r => `${r.name} v${r.prev}->v${r.next}`).join(', ');
+            showToast(`Auto-bumped modified only: ${summary}`);
+            return;
+          }
+
+          const idx = Number(cleanPick) - 1;
+          const chosen = Number.isInteger(idx) && manifests[idx]
+            ? manifests[idx]
+            : manifests.find(m => m.name.toLowerCase() === cleanPick.toLowerCase());
+          if (!chosen) {
+            showToast('Version bump cancelled (invalid selection)');
+            return;
+          }
+          scopePrefix = chosen.prefix;
+          targetLabel = `${proj.name}/${chosen.name}`;
+          cur = chosen.version;
+        }
+
+        const patchNext = incrementPatchVersion(cur);
+        const minorNext = incrementMinorVersion(cur);
+        const input = prompt(
+          `Bump "${targetLabel}" (current: v${cur})\n• Patch (+0.0.1): v${patchNext}\n• Minor (+0.1): v${minorNext}\n\nEnter a version, "+0.0.1", or "+0.1":`,
+          patchNext
+        );
         if (input && input.trim()) {
-          const res = bumpProjectVersion(proj, input.trim());
+          const resolved = resolveVersionInput(cur, input.trim());
+          captureUndoSnapshot(`Bump ${targetLabel} -> v${resolved}`);
+          const res = bumpProjectVersion(proj, resolved, scopePrefix);
           renderAll();
-          showToast(`Bumped "${proj.name}" v${res.prev} -> v${res.next} (${res.touched} file(s) updated)`);
+          showToast(`Bumped "${targetLabel}" v${res.prev} -> v${res.next} (${res.touched} file(s) updated)`);
         }
       }
       return;
@@ -5873,8 +7030,14 @@ NOTES: append
     const remBtn = e.target.closest('[data-remove-proj]');
     if (remBtn) {
       e.stopPropagation();
+      const removed = projects.find(p => p.id === remBtn.dataset.removeProj);
       projects = projects.filter(p => p.id !== remBtn.dataset.removeProj);
+      if (removed) {
+        pendingSavedFolders = pendingSavedFolders.filter(x => x.name !== removed.name);
+        persistLiveFolderHandles();
+      }
       renderAll();
+      renderReconnectBar();
       return;
     }
 
@@ -5891,6 +7054,7 @@ NOTES: append
     const row = e.target.closest('.file-row');
     if (row && !e.target.closest('[data-stop]')) {
       selectedFileId = row.dataset.fileId;
+      rememberSelectedFileById(selectedFileId);
       renderTree();
       renderInspector();
     }
@@ -5901,6 +7065,7 @@ NOTES: append
     const row = e.target.closest('[data-inspect-id]');
     if (!row) return;
     selectedFileId = row.dataset.inspectId;
+    rememberSelectedFileById(selectedFileId);
     switchTab('inspector');
     renderTree();
     renderInspector();
@@ -5911,6 +7076,10 @@ NOTES: append
     activeTab = name;
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${name}`));
+    if (name === 'output' && outputAreaDirty) {
+      $('outputArea').value = lastOutputText;
+      outputAreaDirty = false;
+    }
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
 
@@ -5921,6 +7090,10 @@ NOTES: append
       await navigator.clipboard.writeText(lastOutputText);
       showToast('Copied Markdown — send to AI, then paste its reply in AI Sync');
     } catch {
+      if (outputAreaDirty) {
+        $('outputArea').value = lastOutputText;
+        outputAreaDirty = false;
+      }
       $('outputArea').select();
       document.execCommand('copy');
       showToast('Copied Markdown — send to AI, then paste its reply in AI Sync');
@@ -5975,8 +7148,11 @@ NOTES: append
     showToast(e.target.checked ? 'AI Sync Protocol hint enabled' : 'AI hint hidden');
   });
 
+  let reqInputTimer = null;
   $('reqInput').addEventListener('input', (e) => {
-    parseAiRequestText(e.target.value);
+    const val = e.target.value;
+    clearTimeout(reqInputTimer);
+    reqInputTimer = setTimeout(() => parseAiRequestText(val), 120);
   });
 
   $('btnSyncOpenGuide').addEventListener('click', () => openGuide('ailoop'));
@@ -6087,6 +7263,39 @@ NOTES: append
 
   $('btnSyncApply').addEventListener('click', applySelectedSyncUpdates);
   $('btnSyncUndo').addEventListener('click', performUndo);
+
+  $('btnSyncBumpDirty').addEventListener('click', () => {
+    const targets = [];
+    for (const p of projects) {
+      if (!p.dirty) continue;
+      const dirtySubs = getDirtySubProjects(p);
+      if (dirtySubs.length > 0) {
+        for (const sub of dirtySubs) {
+          targets.push({ proj: p, prefix: sub.prefix, label: sub.prefix ? `${p.name}/${sub.name}` : p.name, version: sub.version });
+        }
+      } else if (p.version) {
+        targets.push({ proj: p, prefix: '', label: p.name, version: p.version });
+      }
+    }
+    if (!targets.length) {
+      showToast('No modified packages with manifests to bump');
+      return;
+    }
+    const previewLines = targets.map(t => `• ${t.label}: v${t.version} -> v${incrementPatchVersion(t.version)} (+0.0.1)  |  v${incrementMinorVersion(t.version)} (+0.1)`).join('\n');
+    const step = prompt(
+      `Auto-bump ONLY modified package(s) (untouched packages stay unchanged):\n${previewLines}\n\nEnter "+0.0.1" (patch) or "+0.1" (minor):`,
+      '+0.0.1'
+    );
+    if (!step || !step.trim()) return;
+    captureUndoSnapshot(`Auto-bump ${targets.length} modified package(s) (${step.trim()})`);
+    const bumped = [];
+    for (const t of targets) {
+      const res = bumpProjectVersion(t.proj, step.trim(), t.prefix);
+      bumped.push(`${t.label.split('/').pop()} v${res.next}`);
+    }
+    renderAll();
+    showToast(`Bumped modified only: ${bumped.join(', ')}`);
+  });
 
   $('btnSyncSaveDisk').addEventListener('click', async () => {
     const dirtyLive = projects.filter(p => p.dirty && p.dirHandle);
@@ -6211,9 +7420,134 @@ NOTES: append
     }
   });
 
+  // --- Dynamic Resizable Splitters (v1.7.3 — session-only, always resets to classic defaults on reopen) ---
+  const LAYOUT_DEFAULTS = {
+    leftPaneW: 430,
+    inspLeftPct: 50,
+    reqLeftW: 320,
+    reqInputH: 96,
+  };
+
+  let layoutState = { ...LAYOUT_DEFAULTS };
+
+  function clampNum(val, min, max) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function applyLayoutState() {
+    const root = document.documentElement;
+    const maxLeft = Math.max(320, Math.min(760, window.innerWidth - 400));
+    const leftW = Math.round(clampNum(layoutState.leftPaneW, 290, maxLeft));
+    const inspPct = Math.round(clampNum(layoutState.inspLeftPct, 25, 75) * 10) / 10;
+    const reqMax = Math.max(240, Math.min(560, Math.round((window.innerWidth - leftW) * 0.56)));
+    const reqW = Math.round(clampNum(layoutState.reqLeftW, 210, reqMax));
+    const reqH = Math.round(clampNum(layoutState.reqInputH, 54, Math.min(340, Math.round(window.innerHeight * 0.42))));
+
+    root.style.setProperty('--left-pane-w', `${leftW}px`);
+    root.style.setProperty('--insp-left-pct', `${inspPct}%`);
+    root.style.setProperty('--req-left-w', `${reqW}px`);
+    root.style.setProperty('--req-input-h', `${reqH}px`);
+  }
+
+  function bindSplitter(el, axis, onMove, onReset) {
+    if (!el) return;
+    let activeId = null;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      activeId = e.pointerId;
+      el.classList.add('dragging');
+      document.body.classList.add(axis === 'col' ? 'is-resizing-col' : 'is-resizing-row');
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (activeId !== e.pointerId) return;
+      onMove(e);
+      applyLayoutState();
+    });
+
+    const endDrag = (e) => {
+      if (activeId !== e.pointerId) return;
+      activeId = null;
+      el.classList.remove('dragging');
+      document.body.classList.remove('is-resizing-col', 'is-resizing-row');
+      try { el.releasePointerCapture(e.pointerId); } catch {}
+    };
+
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+
+    el.addEventListener('dblclick', () => {
+      onReset();
+      applyLayoutState();
+      showToast('Panel size reset to default');
+    });
+  }
+
+  function initDynamicSplitters() {
+    try { localStorage.removeItem('contextstitch_layout_v1'); } catch {}
+    applyLayoutState();
+
+    bindSplitter(
+      $('mainSplitter'),
+      'col',
+      (e) => {
+        const mainRect = document.querySelector('.main')?.getBoundingClientRect();
+        if (!mainRect) return;
+        const maxLeft = Math.max(320, Math.min(760, mainRect.width - 400));
+        layoutState.leftPaneW = clampNum(e.clientX - mainRect.left, 290, maxLeft);
+      },
+      () => { layoutState.leftPaneW = LAYOUT_DEFAULTS.leftPaneW; }
+    );
+
+    bindSplitter(
+      $('inspSplitter'),
+      'col',
+      (e) => {
+        const gridRect = document.querySelector('.inspector-grid')?.getBoundingClientRect();
+        if (!gridRect || gridRect.width <= 0) return;
+        const pct = ((e.clientX - gridRect.left) / gridRect.width) * 100;
+        layoutState.inspLeftPct = clampNum(pct, 25, 75);
+      },
+      () => { layoutState.inspLeftPct = LAYOUT_DEFAULTS.inspLeftPct; }
+    );
+
+    bindSplitter(
+      $('reqSplitter'),
+      'col',
+      (e) => {
+        const splitRect = document.querySelector('.req-split')?.getBoundingClientRect();
+        if (!splitRect || splitRect.width <= 0) return;
+        const maxW = Math.max(240, Math.min(560, splitRect.width - 260));
+        layoutState.reqLeftW = clampNum(e.clientX - splitRect.left, 210, maxW);
+      },
+      () => { layoutState.reqLeftW = LAYOUT_DEFAULTS.reqLeftW; }
+    );
+
+    bindSplitter(
+      $('reqVertSplitter'),
+      'row',
+      (e) => {
+        const taRect = $('reqInput')?.getBoundingClientRect();
+        if (!taRect) return;
+        const maxH = Math.min(340, Math.round(window.innerHeight * 0.42));
+        layoutState.reqInputH = clampNum(e.clientY - taRect.top, 54, maxH);
+      },
+      () => { layoutState.reqInputH = LAYOUT_DEFAULTS.reqInputH; }
+    );
+
+    window.addEventListener('resize', applyLayoutState);
+  }
+
   // Init
+  initDynamicSplitters();
   renderProfileControls();
   renderAll();
+  restoreSavedFoldersForProfile({ interactive: false });
 })();
 </script>
 </body>
